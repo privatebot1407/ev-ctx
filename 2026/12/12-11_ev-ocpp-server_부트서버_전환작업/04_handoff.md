@@ -8,7 +8,9 @@
 - [6. 주의사항: 건드리면 안 되는 것, 실패했던 시도](#6-주의사항-건드리면-안-되는-것-실패했던-시도)
 
 ## 1. 현재 상태 (한 줄 요약)
-devops SQL/스크립트, reboot 재등록, v3.0.21 이관을 커밋했다(e95e7ba8, e53eff1c, 24659524, push 안 함). DB 와 운영 EC2 에서는 아직 실행하지 않았다.
+운영에서 SQL 로 대부분 이관했다. ev-platform-ng 는 137f72e2 까지 push 하고 PR #286 을 올렸다. ev-server-ocpp boot.py 는 v3.0.21 이상이면 이관명령을 등록하도록 고쳐 PR #76 을 올렸다 (남은 빈틈: 목록 밖 구버전, Accepted 후 Reset 없음).
+
+- [세션#4] Heartbeat 이관명령 등록을 ev-server-ocpp/charge-pro-migrate-on-heartbeat 에 구현해 커밋(5acc57f)하고 PR #77 을 올렸다. #76 머지 후 base 를 python-boot-server-for-legacy-chargers 로 바꿔야 한다. 판정 SQL 은 DB 미실행
 
 ## 2. 미해결 질문 / 사용자 확인이 필요한 사항
 - 접속 판정은 wsserver.log 로 뽑은 목록(connected_device_ids)을 쓴다. 목록을 비우면 status_time 35분 이내로 대신 판정하는데, 이 경우 어느 서버에 붙어 있는지는 구분하지 못한다
@@ -16,17 +18,21 @@ devops SQL/스크립트, reboot 재등록, v3.0.21 이관을 커밋했다(e95e7b
 - 1.5.7 자체는 "최신으로 업데이트" 대상으로 처리했다 (boot.py 와 동일)
 - 접속목록은 실행 직전에 뽑아야 한다. 목록을 뽑은 뒤(최대 35분 전) 이관된 충전기도 목록에 남아 reboot 로 판정될 수 있다 (Reset 성공 이력이 있으면 skip_migrated)
 - python 서버는 RebootRequired 응답 시 Reset 을 자동등록해야 한다(notification.py). EE000531 처럼 Reset 없이 남은 원인을 확인해야 한다 (배포 버전 확인 등)
-- python boot.py 는 v3.0.22 일 때만 이관명령을 등록한다. v3.0.21 충전기는 재부팅해도 자동 이관명령이 생기지 않으므로 SQL 로만 이관된다
+- python boot.py 는 v3.0.21 이상이면 이관명령을 등록한다 (PR #76, 머지·배포 전)
 - 134 특수펌웨어를 1.5.7 업데이트 대상에서 뺄지
 
 ## 3. 다음에 할 일 (우선순위 순)
-1. ev-platform-ng devops/ev-ocpp-server-charge-pro-migration 브랜치 push (요청 시)
-2. beta 검증 → 상용 소량 실행 → §3 모니터링
+1. PR #286 리뷰/머지
+2. ev-server-ocpp PR #76 리뷰/머지 → python 서버 배포 (base: python-boot-server-for-legacy-chargers)
+3. boot.py 목록 밖 구버전 처리 여부 결정
+4. ServerURL Accepted 후 python 서버에 남은 충전기 확인
 
 ## 4. 변경된 파일 목록 / 아직 커밋 안 된 변경
-- ev-platform-ng:devops/ev-ocpp-server-charge-pro-migration 커밋 e95e7ba8, e53eff1c, 24659524 (push 안 함)
+- ev-platform-ng:devops/ev-ocpp-server-charge-pro-migration 커밋 e95e7ba8, e53eff1c, 24659524, 137f72e2 (push 완료, PR #286)
   - sql/public/devops/20261211_ev-ocpp-server_charge_pro_migration.sql
   - sql/public/devops/20261211_ev-ocpp-server_connected_charge_points.sh (+x)
+- ev-server-ocpp:ev-server-ocpp/charge-pro-migrate-from-v3.0.21 커밋 (push 완료, PR #76)
+  - net16/control/boot.py, net16/tests/test_charge_pro_boot.py
 - ctx: 2026/12/12-11_ev-ocpp-server_부트서버_전환작업/* (신규, git add)
 
 ## 5. 실행·검증 방법 (명령어)

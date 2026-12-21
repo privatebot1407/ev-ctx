@@ -65,3 +65,39 @@
   ev-platform-ng/sql/public/devops/20261211_ev-ocpp-server_connected_charge_points.sh 결과가 '{TID}',...'{TID}' 로 나오도록 수정해주실래요?
 - 사용자:
   이후 ctx 랑 ev-platform-ng 커밋합시다.
+
+---
+### 세션 2 (2026-12-15)
+- 사용자:
+  충전중이지 않은 충전기가 충전중으로 집계됩니다:
+             bool_or(S.status_charge_idx IS NOT NULL OR S.charge_status IN (-1, -2))     AS charging
+  이 SQL 문구가 올바른지 확인해주세요. 이 상태로라면 충전중 기록이 있기만 하면 충전중상태가 아니더라도 충전중으로 집계되는것아닌가요?
+- 사용자:
+  현재 3.0.21 인 경우 migration 명령이 등록안되는것같은데 맞나요? / 대상으로 판정은 하는데 실제 명령등록은 안되는듯
+  - SQL 에 v3.0.21 만 빠지는 조건은 없음. COMMIT 누락 / batch_limit / 직전 재확인 제외를 확인하는 진단 쿼리 안내
+
+---
+### 세션 3 (2026-12-18)
+- 사용자:
+  대부분 이관됐습니다. ev-platform-ng 는 PR 을 올려주세요.
+  이후에 ev-server-ocpp 레퍼지토리가 지금 한 작업처럼 과거버전->1.5.7 업데이트, 이후 최신버전으로 업데이트->이관서버등록명령추가->RebootRequired 확인 시 재부팅명령 추가 로직이 동작하는지 검토해주세요.
+  - 충전중 판정 수정분 커밋(137f72e2), push, PR #286 생성
+  - ev-server-ocpp 는 코드 검토만 함 (수정 없음, 통합테스트 미실행)
+- 사용자:
+  3.0.21 이상인 펌웨어에 대해서 모두 이관명령이 등록되도록 수정합시다. 그리고 PR 을 올려주세요.
+  - [결정] boot.py 도 v3.0.21 이상(최신보다 높은 버전 포함)이면 이관명령 등록 (세션#1 의 "boot.py 그대로" 결정 변경)
+  - ev-server-ocpp 브랜치 ev-server-ocpp/charge-pro-migrate-from-v3.0.21 (python-boot-server-for-legacy-chargers 기준), PR #76
+
+---
+### 세션 4 (2026-12-21)
+- 사용자:
+  지금 상용 배포했는데, 현재 서버에 붙어있는 채로 부팅보고를 안하는 충전기들이 계속 발견됩니다. 통신이 안되다가 통신이 복구되는 이후에는 이관서버로 이관되지 않는데, Heartbeat 를 보낼때마다 부팅보고의 로직이 동작되도록 수정하는게 좋겠습니다.
+- 사용자:
+  Heartbeat 가 아니고 사용가능 StatusNotification 일때가 좋을지 먼저 검토를 해주세요
+  - StatusNotification 은 상태 변화 때만 와서 재접속 후 대기중인 충전기는 못 잡을 수 있음. Heartbeat 를 기본으로 권고
+- 사용자:
+  일단 Heartbeat 이 올때 동작하도록 구현해봅시다.
+  - [결정] Heartbeat 때 부팅보고와 같은 기준으로 명령 등록. 충전중이거나 최근 60분 내 3/14/19 명령(또는 처리중)이 있으면 건너뜀
+  - [결정] v3.0.21 이상 + 마지막 이관명령 Accepted/RebootRequired + 이후 Reset 없음 → Hard Reset
+  - 브랜치 ev-server-ocpp/charge-pro-migrate-on-heartbeat (charge-pro-migrate-from-v3.0.21 기준), 미커밋
+- PR #77 생성 (커밋 5acc57f), ctx 커밋

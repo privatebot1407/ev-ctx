@@ -15,7 +15,18 @@
 - [x] reboot / v3.0.21 변경분 커밋 (접속 충전기 목록 포함, e53eff1c) [세션#1, 2026-12-11]
 - [ ] python 서버의 RebootRequired → Reset 자동등록이 왜 동작하지 않았는지 확인 (EE000531, command_idx 925061)
 - [x] ev-platform-ng 작업 브랜치 생성 (master 기준, devops/ev-ocpp-server-charge-pro-migration) 및 커밋 [세션#1, 2026-12-11]
-- [ ] ev-platform-ng 브랜치 push
+- [x] ev-platform-ng 브랜치 push, PR #286 생성 [세션#3, 2026-12-18]
 - [ ] beta 에서 §1/§2 검증 (ROLLBACK)
 - [ ] 상용 소량 실행 후 §3 으로 진행 확인
 - [ ] 134 특수펌웨어 조치 방안 결정
+- [x] 충전중 판정을 status_code 기준으로 수정 (§1, §2) [세션#2, 2026-12-15]
+- [x] 충전중 판정 변경분 커밋 (137f72e2) [세션#3, 2026-12-18]
+- [x] ev-server-ocpp 이관 흐름(boot.py, notification.py, report.py) 코드 검토 [세션#3, 2026-12-18]
+- [x] boot.py 에서 v3.0.21 이상이면 이관명령 등록, PR #76 (ev-server-ocpp) [세션#3, 2026-12-18]
+- [ ] boot.py 목록에 없는 구버전(<1.5.7) 처리 여부 결정
+- [ ] PR #76 머지 후 python 서버 배포, 통합테스트 TEST 4 실행
+- [ ] ServerURL Accepted 응답 후 Reset 미등록 충전기의 이관 여부 확인
+- [x] Heartbeat 때 이관명령 등록 구현 (boot.register_charge_pro_command_on_heartbeat, report.ON_Heartbeat) [세션#4, 2026-12-21]
+- [ ] Heartbeat 판정 SQL 을 실제 Postgres 에서 실행 확인 (Docker 미응답으로 못 함)
+- [x] Heartbeat 변경분 커밋(5acc57f), PR #77 (base: PR #76 브랜치) [세션#4, 2026-12-21]
+- [ ] Available StatusNotification 트리거 추가 여부 결정

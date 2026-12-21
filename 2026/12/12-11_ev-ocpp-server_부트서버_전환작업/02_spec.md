@@ -11,7 +11,8 @@
 3. 접속 판정: §0 connected_device_ids 에 넣은 충전기만 대상으로 한다. 목록은 접속 충전기 추출 스크립트로 만든다
    - 목록을 비우면 table_device_status.status_time 35분 이내로 판정한다. 자바서버도 이 값을 갱신해서 서버를 구분하지 못한다
    - 목록에는 있는데 대상이 아닌 충전기(모델이 다르거나, 폐기됐거나, 이관 제외)는 §1 에서 따로 보여준다
-4. 충전중 제외: 어떤 커넥터든 status_charge_idx 가 있거나 charge_status 가 -1/-2 이면 제외
+4. 충전중 제외: 어떤 커넥터든 table_device_status.status_code 가 2(charging)/8(suspended_evse)/9(suspended_ev) 이면 제외
+   - status_charge_idx 는 충전 종료 때 비워지지 않아(마지막 충전기록) 쓰지 않는다. charge_status 는 OCPP 서버 코드가 갱신하지 않아 쓰지 않는다
 5. UpdateFirmware/ChangeConfiguration/Reset 명령이 Waiting/Processing 이면 제외
 6. 접속목록을 비운 경우만: ServerURL(ev-csms) 변경명령이 Success 인 적이 있거나, RebootRequired 응답 후 부팅보고가 있으면 이관완료로 보고 제외
 7. §2 등록 직전에 충전중 여부와 처리중 명령을 다시 확인한다
