@@ -1,0 +1,24 @@
+# 진행내역: AWS_제로데이_서버보안점검
+## 할 일 목록
+- [x] ctx 작업폴더 생성 [세션#1, 2026-12-22]
+- [x] AWS CLI readonly 계정으로 EC2 개수 파악 확인 [세션#1, 2026-12-22]
+- [x] Jira EVP-1785 (SSH 키 일몰 가이드) 확인 [세션#1, 2026-12-22]
+- [x] EVP-1785 전환 기록표 초안 작성 (02_spec.md) [세션#1, 2026-12-22]
+- [x] 기록표 표기 수정: Windows EICE(RDP 터널 가능), ⏳ → 🔶 시험 필요 / ⬜ 미확인 구분 [세션#1, 2026-12-22]
+- [x] 접속 경로 1단계 readonly 점검 스크립트 작성 (kube-infra devops/2026-12-22_EICE_SSM_keypair_check) [세션#1, 2026-12-22]
+- [x] 2단계 EICE·SSM 실제 접속 시험 스크립트 작성 (check_eice_connect.sh, check_ssm_connect.sh) [세션#1, 2026-12-22]
+- [ ] CloudShell 에서 EICE·SSM 시험 스크립트 실행 (접속 권한 계정 필요) → 기록표 🔶 갱신
+- [ ] 비상 경로(admin 복구 키) 시험 스크립트 — 복구 키 배치 후
+- [ ] SSM Online 서버(EKS beta 노드, ev-voice-agent) 역할의 파라미터 읽기 허용 검토
+- [ ] 점검 대상 제로데이 취약점(CVE) 및 점검 범위 결정 (EKS 노드 포함 여부)
+- [ ] 보안점검 항목 정의 (OS/패키지 버전, 보안그룹 등)
+- [ ] 기록표 서버별 담당자 지정
+- [ ] 정지 서버 4대(ds-bridge, ds-dev, ev-ftp, ev-msk-client) 삭제 또는 유지 결정
+- [ ] ds-bridge 22번 0.0.0.0/0 규칙 조치
+- [ ] `test-ec2-keypair`, `starkoff-eks-seoul` 키 페어, `OCPP-server` AMI, `ev-esdev` 시작 템플릿 정리 여부 결정
+- [ ] 키 페어 1회 교체 방식 결정 (새 키를 `vm-recovery` 복구 키로 겸용할지, VPN 직접 접속 유지용 키로 할지)
+- [ ] EICE 전용 SG 생성 및 교체 (VPC-EV `admin`, VPC-DS `ds-admin` 공용 사용 중)
+- [ ] 서버 SG 에 EICE SG 참조 22번 규칙 추가 ([2-3]). VPC 대역 22번 규칙 제거 전에 먼저 진행
+- [ ] ev-roamvpn SG `ev-rdp` 에 EICE SG 출발 3389 허용 (RDP 터널)
+- [ ] 서버별 EICE 접속 시험 → SSM 역할 연결 → 비상 키 → 키 사용처 정리 → 키 제거 (가이드 2~5장, 쓰기 권한 계정 필요)
+- [ ] SSM 미등록 서버 OS 서버 안에서 재확인 (기록표 OS 는 AMI 기준 추정)

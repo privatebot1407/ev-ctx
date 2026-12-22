@@ -1,0 +1,181 @@
+# 기능요구사항: AWS_제로데이_서버보안점검
+
+- [EC2 인스턴스 현황 파악](#ec2-인스턴스-현황-파악)
+- [SSH 키 일몰 전환 기록표 (EVP-1785)](#ssh-키-일몰-전환-기록표-evp-1785)
+- [접속 경로 1단계 자동 점검 스크립트](#접속-경로-1단계-자동-점검-스크립트)
+- [접속 경로 2단계 실제 접속 시험 스크립트](#접속-경로-2단계-실제-접속-시험-스크립트)
+- [범위 밖 요구사항](#범위-밖-요구사항)
+
+## EC2 인스턴스 현황 파악
+### 구현내역
+1. AWS CLI readonly 계정으로 전 리전 EC2 인스턴스 조회 (2026-12-22)
+   - ap-northeast-2 에만 34대 존재 (running 30, stopped 4), 타 리전 0대
+   - running 30대 중 EKS 노드 9대 (sk-prod 6: node-group02 4, prod-egress 2 / sk-beta-gen2 3: large 2, egress 1)
+   - 나머지 21대 running 은 Name 태그 있는 단독 EC2 (ds-*, ev-*, admin 등)
+   - stopped: ds-bridge, ds-dev, ev-msk-client, ev-ftp
+
+### 검증
+1. `aws sts get-caller-identity` → assumed-role/LocalReadOnly 확인 (default 프로파일, 리전 ap-northeast-2)
+   - 셸에서 `aws` 미인식 시 (설치 후 PATH 미반영) `C:\Users\Administrator\AppData\Local\Programs\Amazon\AWSCLIV2\aws.exe` 로 실행
+2. `aws ec2 describe-instances --query 'Reservations[].Instances[].[InstanceId,InstanceType,State.Name,Tags[?Key==`Name`]|[0].Value]' --output table`
+
+## SSH 키 일몰 전환 기록표 (EVP-1785)
+### 구현내역
+1. EVP-1785 가이드 1장 현황 파악 [1-1]~[1-3]을 readonly 계정으로 실행해 기록표 초안 작성 (2026-12-22 조회 기준)
+   - 추가 조회: 보안 그룹 22번 인바운드, 키 페어, 시작 템플릿, 자체 AMI, AMI 이름 (OS 추정)
+2. 표기 기준
+   - ✅ 확인됨 / 🔶 시험 필요: AWS 설정상 조건은 충족, 접속 시험 안 함 / ⬜ 미확인: 서버 안을 봐야 알 수 있음 / ❌ 조건 미충족 / 🟢 SSM Online (세션 시험 안 함)
+   - OS: SSM 등록 서버는 SSM 보고값, 나머지는 **생성 AMI 이름 기준 추정** (이후 업그레이드 여부 미확인)
+   - EICE "🔶 시험 필요 (VPC대역 규칙)": 서버 SG 에 EICE SG 참조 규칙은 없지만 VPC 전체 대역 22번 규칙으로 통과 예상. 가이드 6장에서 VPC 대역 규칙을 지우기 전에 [2-3] EICE SG 참조 규칙 추가 필요
+   - 비상, 키 사용처, 키 제거: 서버 안에서 [3-7]~[3-9], [4-2]~[4-4] 실행 필요 (readonly 계정으로는 확인 불가)
+   - Windows EICE: 1회용 SSH 키 방식은 불가, EICE RDP(3389) 터널은 가능 (`aws ec2-instance-connect open-tunnel --instance-id <ID> --remote-port 3389`, 관리자 비밀번호 로그인). 가이드 8장 정책은 터널 포트를 22번으로 제한하므로 비관리자 RDP 는 정책 추가 필요
+
+### 주요 발견 사항
+1. **키 페어:** 키 페어 서버 23대 전부 `starkoff-seoul` 공용 키 사용
+   - `test-ec2-keypair`(2020), `starkoff-eks-seoul`(2022)는 사용 중인 인스턴스 없음 → 삭제 후보 (시작 템플릿·AMI 사용 여부는 아래 참고)
+   - 시작 템플릿 `ev-esdev(chargecon-ipv6test)` v1 이 `starkoff-seoul` 지정 (IMDS optional). EKS 시작 템플릿 4개는 키 없음
+   - 자체 AMI `OCPP-server`(ami-0def21a2088462a52, 2022-09) 존재 → 기존 키 포함 가능성, 가이드 6-2 정리 대상
+2. **22번 외부 노출**
+   - `ds-bridge`(stopped, 공인 IP 15.164.73.40 유지): SG `ds-bridge-ssh` 에 **22번 0.0.0.0/0**
+   - 공인 IP 출발지: 220.70.21.247, 112.164.241.156, 121.167.230.81, 175.125.153.210, 61.82.175.25 (SG `ev-admin`: ds-web01, ev-vpn01), 220.70.21.247 (SG `ds-admin`: ds-db01/api01/api02), 125.129.25.29 (ev-msk-client)
+   - `3.36.135.196/32` 는 ev-vpn01 공인 IP. SG `EV-VPN-SSH` 를 통해 VPN 경유 22번 접속 경로가 대부분 서버에 열려 있음
+   - 22번 규칙이 있는 키 페어 서버는 ev-msk-client 를 빼고 모두 VPC 전체 대역(172.31.0.0/16, 172.30.0.0/16) 22번 허용
+3. **EICE**
+   - VPC-EV, VPC-DS 에만 EICE 존재. VPC-EV-BETA, VPC-EV-VOICE, VPC-EV-MSK 에는 없음
+   - EICE 전용 SG 아님: VPC-EV EICE 는 SG `admin`(sg-09194bd192d7d99e3, 인바운드 22번 0.0.0.0/0, 인스턴스 미연결), VPC-DS EICE 는 SG `ds-admin`(sg-0dfa61c9fb38f457a) 사용 — **ds-db01, ds-api01, ds-api02 에도 연결된 SG**. 가이드 기준 전용 SG 로 교체 필요
+4. **SSM:** Online 5대(EKS beta 노드 3, ev-alpha-ng, ev-voice-agent)는 모두 키 페어 없는 서버. **키 페어 서버 23대는 SSM 0대**
+   - 인스턴스 역할 있음: ev-batch-service(`ev-batch-service-log-upload`), ev-ftp(`prodFtpNodeRole`) → SSM 정책 추가로 연결 가능성
+   - sk-prod EKS 노드 6대도 SSM 미등록 (노드 역할에 SSM 정책 없음 추정)
+5. **비상 경로:** admin(172.31.39.98) 사설 IP 가 VPC-DS 서버 SG 에 이미 허용 → VPC 피어링 경로 존재 추정. admin 은 t2.small, AL2(EOL), IMDS optional, 역할 없음 → 가이드 3-3 admin 강화 조건 미충족
+6. **OS 지원 종료:** AL2 12대(2026-06 지원 종료, 이미 경과), Ubuntu 20.04 3대. AMI 삭제로 OS 확인 불가 2대(ev-me-main01, ev-ocpp-main-02)
+7. **IMDSv1 허용(optional):** 키 페어 서버 중 ev-ocpp-main-02, ev-batch-service, ev-loki-logsearch, ev-msk-client, ev-ftp 외 18대
+8. **구세대 인스턴스(t2, m4):** EC2 직렬 콘솔 불가 → 최후 복구는 루트 디스크 수정만 가능 (가이드 9장)
+9. **Windows ev-roamvpn:** 3389 는 ev-vpn01 사설 IP(172.31.45.155)에서만 허용, SSM 미등록. EICE RDP 터널을 쓰려면 SG `ev-rdp` 에 EICE SG 출발 3389 허용 필요
+
+### 전환 기록표
+
+| 서버 | 인스턴스 ID | 상태 | VPC | 키 페어 | OS | EICE | SSM | 비상 | 키 사용처 | 키 제거 | 22번 정리 | 담당 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| ds-api01 | i-049aede4765d4928d | running | DS | starkoff-seoul | AL2 ⚠️EOL | 🔶 시험 필요 (VPC대역 규칙) | ❌ 역할 없음 | ⬜ | ⬜ | ⬜ | ❌ 공인IP 1, VPC대역, 사설IP 1 |  |
+| ds-api02 | i-0de6ebd0200d45738 | running | DS | starkoff-seoul | AL2 ⚠️EOL | 🔶 시험 필요 (VPC대역 규칙) | ❌ 역할 없음 | ⬜ | ⬜ | ⬜ | ❌ 공인IP 1, VPC대역, 사설IP 1 |  |
+| ds-db01 | i-0fda19b05349a8d8d | running | DS | starkoff-seoul | AL2 ⚠️EOL | 🔶 시험 필요 (VPC대역 규칙) | ❌ 역할 없음 | ⬜ | ⬜ | ⬜ | ❌ 공인IP 1, VPC대역, 사설IP 1 |  |
+| admin | i-02ecf95abdbd41e6d | running | EV | starkoff-seoul | AL2 ⚠️EOL | 🔶 시험 필요 (VPC대역 규칙) | ❌ 역할 없음 | 해당없음 (admin 본인) | ⬜ | ⬜ | ❌ 공인IP 1, VPC대역 |  |
+| ds-web01 | i-0a70c88482a61c6fa | running | EV | starkoff-seoul | Ubuntu 20.04 ⚠️EOL | 🔶 시험 필요 (VPC대역 규칙) | ❌ 역할 없음 | ⬜ | ⬜ | ⬜ | ❌ 공인IP 6, VPC대역 |  |
+| ev-backend-server | i-0d6d3b5038f1672ec | running | EV | starkoff-seoul | Ubuntu 20.04 ⚠️EOL | 🔶 시험 필요 (VPC대역 규칙) | ❌ 역할 없음 | ⬜ | ⬜ | ⬜ | ❌ 공인IP 1, VPC대역 |  |
+| ev-batch-service | i-061673959f3adb729 | running | EV | starkoff-seoul | AL2023 | 🔶 시험 필요 (VPC대역 규칙) | ❌ 미등록 (역할 있음) | ⬜ | ⬜ | ⬜ | ❌ 공인IP 1, VPC대역 |  |
+| ev-boot02 | i-00c32b0a4e8a078ec | running | EV | starkoff-seoul | Ubuntu 20.04 ⚠️EOL | 🔶 시험 필요 (VPC대역 규칙) | ❌ 역할 없음 | ⬜ | ⬜ | ⬜ | ❌ 공인IP 1, VPC대역 |  |
+| ev-catm-boot01 | i-0a4590aba4fdafe4e | running | EV | starkoff-seoul | AL2 ⚠️EOL | 🔶 시험 필요 (VPC대역 규칙) | ❌ 역할 없음 | ⬜ | ⬜ | ⬜ | ❌ 공인IP 1, VPC대역 |  |
+| ev-catm-main01 | i-0fa43b387b0b5efe7 | running | EV | starkoff-seoul | AL2 ⚠️EOL | 🔶 시험 필요 (VPC대역 규칙) | ❌ 역할 없음 | ⬜ | ⬜ | ⬜ | ❌ 공인IP 1, VPC대역 |  |
+| ev-loki-logsearch | i-02af6eb2b8dc99408 | running | EV | starkoff-seoul | AL2023 | 🔶 시험 필요 (VPC대역 규칙) | ❌ 역할 없음 | ⬜ | ⬜ | ⬜ | ❌ 공인IP 1, VPC대역 |  |
+| ev-me-main01 | i-080d68f89b0bff312 | running | EV | starkoff-seoul | 확인필요 (AMI 삭제됨) | 🔶 시험 필요 (VPC대역 규칙) | ❌ 역할 없음 | ⬜ | ⬜ | ⬜ | ❌ 공인IP 1, VPC대역 |  |
+| ev-nbiot-main01 | i-0cfe9e7a842150965 | running | EV | starkoff-seoul | AL2 ⚠️EOL | 🔶 시험 필요 (VPC대역 규칙) | ❌ 역할 없음 | ⬜ | ⬜ | ⬜ | ❌ 공인IP 1, VPC대역 |  |
+| ev-ocpp-main-02 | i-0bfd3150d6e9954c4 | running | EV | starkoff-seoul | 확인필요 (AMI 삭제됨) | 🔶 시험 필요 (VPC대역 규칙) | ❌ 역할 없음 | ⬜ | ⬜ | ⬜ | ❌ 공인IP 1, VPC대역 |  |
+| ev-roamvpn | i-0ff19ce8ba71fd5ad | running | EV | starkoff-seoul | Windows | ❌ 3389 미허용 (RDP 터널 가능) | ❌ 역할 없음 | 해당없음 (Windows) | ⬜ | ⬜ | ✅ 22번 규칙 없음 |  |
+| ev-tcp-beta2 | i-04b5186b1261ef179 | running | EV | starkoff-seoul | AL2 ⚠️EOL | 🔶 시험 필요 (VPC대역 규칙) | ❌ 역할 없음 | ⬜ | ⬜ | ⬜ | ❌ 공인IP 1, VPC대역 |  |
+| ev-vpn01 | i-0240feb8c0eaea109 | running | EV | starkoff-seoul | Ubuntu 22.04 | 🔶 시험 필요 (VPC대역 규칙) | ❌ 역할 없음 | ⬜ | ⬜ | ⬜ | ❌ 공인IP 6, VPC대역 |  |
+| ev-web-dev | i-0a927c7010ac14c05 | running | EV | starkoff-seoul | AL2 ⚠️EOL | 🔶 시험 필요 (VPC대역 규칙) | ❌ 역할 없음 | ⬜ | ⬜ | ⬜ | ❌ 공인IP 1, VPC대역 |  |
+| ev-web01 | i-081a65e4d0544420a | running | EV | starkoff-seoul | AL2 ⚠️EOL | 🔶 시험 필요 (VPC대역 규칙) | ❌ 역할 없음 | ⬜ | ⬜ | ⬜ | ❌ 공인IP 1, VPC대역 |  |
+| ds-bridge | i-0dd8b3eb782aec860 | stopped | DS | starkoff-seoul | AL2 ⚠️EOL | 🔶 시험 필요 (VPC대역 규칙) | ❌ 역할 없음 | ⬜ | ⬜ | ⬜ | ❌ 0.0.0.0/0, VPC대역 |  |
+| ds-dev | i-051a997d6925eb667 | stopped | EV | starkoff-seoul | AL2 ⚠️EOL | ❌ 22번 미허용 | ❌ 역할 없음 | ⬜ | ⬜ | ⬜ | ✅ 22번 규칙 없음 |  |
+| ev-ftp | i-081aa955498bb6234 | stopped | EV | starkoff-seoul | AL2023 | 🔶 시험 필요 (VPC대역 규칙) | ❌ 미등록 (역할 있음) | ⬜ | ⬜ | ⬜ | ❌ VPC대역 |  |
+| ev-msk-client | i-0c5d4563123645910 | stopped | EV-MSK | starkoff-seoul | AL2023 | ❌ VPC에 EICE 없음 | ❌ 역할 없음 | ⬜ | ⬜ | ⬜ | ❌ 공인IP 1 |  |
+
+#### 키 페어 없는 서버 (참고)
+
+| 서버 | 인스턴스 ID | VPC | OS | EICE | SSM | 22번 인바운드 |
+| --- | --- | --- | --- | --- | --- | --- |
+| (EKS sk-prod/prod-egress) | i-003e122707b2142e6 | EV | AL2023 | ❌ 22번 미허용 | ❌ 미등록 (역할 있음) | 클러스터 SG 자기참조(전체 프로토콜)만 |
+| (EKS sk-prod/prod-egress) | i-016bcd9d01a468c49 | EV | AL2023 | ❌ 22번 미허용 | ❌ 미등록 (역할 있음) | 클러스터 SG 자기참조(전체 프로토콜)만 |
+| (EKS sk-prod/sk-prod-node-group02) | i-0b6984de56c9c7ca5 | EV | AL2023 | ❌ 22번 미허용 | ❌ 미등록 (역할 있음) | 클러스터 SG 자기참조(전체 프로토콜)만 |
+| (EKS sk-prod/sk-prod-node-group02) | i-0d82e180426c27703 | EV | AL2023 | ❌ 22번 미허용 | ❌ 미등록 (역할 있음) | 클러스터 SG 자기참조(전체 프로토콜)만 |
+| (EKS sk-prod/sk-prod-node-group02) | i-01bbc905a9e250425 | EV | AL2023 | ❌ 22번 미허용 | ❌ 미등록 (역할 있음) | 클러스터 SG 자기참조(전체 프로토콜)만 |
+| (EKS sk-prod/sk-prod-node-group02) | i-09a0f9382fb9b5d82 | EV | AL2023 | ❌ 22번 미허용 | ❌ 미등록 (역할 있음) | 클러스터 SG 자기참조(전체 프로토콜)만 |
+| (EKS sk-beta-gen2/beta-gen2-egress) | i-075c5c0536f1f8317 | EV-BETA | AL2023 | ❌ VPC에 EICE 없음 | 🟢 Online (세션 미시험) | 클러스터 SG 자기참조(전체 프로토콜)만 |
+| (EKS sk-beta-gen2/ev-node-beta-gen2-large) | i-0050164552e9a4c9c | EV-BETA | AL2023 | ❌ VPC에 EICE 없음 | 🟢 Online (세션 미시험) | 클러스터 SG 자기참조(전체 프로토콜)만 |
+| (EKS sk-beta-gen2/ev-node-beta-gen2-large) | i-02b8573a67e41c988 | EV-BETA | AL2023 | ❌ VPC에 EICE 없음 | 🟢 Online (세션 미시험) | 클러스터 SG 자기참조(전체 프로토콜)만 |
+| ev-alpha-ng | i-0b10b6139d5a2d544 | EV-BETA | AL2023 | ❌ VPC에 EICE 없음 | 🟢 Online (세션 미시험) | 없음 |
+| ev-voice-agent | i-09479771a5c626ce0 | EV-VOICE | AL2023 | ❌ VPC에 EICE 없음 | 🟢 Online (세션 미시험) | 없음 |
+
+#### 22번 인바운드 출발지 (키 페어 서버)
+
+| 서버 | 보안 그룹 | 22번 출발지 |
+| --- | --- | --- |
+| ds-api01 | sg-07fcfac92b0a49711(ds-dashboard-fe), sg-0dfa61c9fb38f457a(ds-admin), sg-02d07e95624f6e6b4(ds-proxy-be), sg-0b01be4b62ae94d28(ds-grafana-be), sg-03d909a8f7f4db17f(ds-grafana-fe) | 172.30.0.0/16, 172.31.39.98/32 (admin 사설IP), 220.70.21.247/32 |
+| ds-api02 | sg-07fcfac92b0a49711(ds-dashboard-fe), sg-0dfa61c9fb38f457a(ds-admin), sg-02d07e95624f6e6b4(ds-proxy-be), sg-0b01be4b62ae94d28(ds-grafana-be), sg-03d909a8f7f4db17f(ds-grafana-fe) | 172.30.0.0/16, 172.31.39.98/32 (admin 사설IP), 220.70.21.247/32 |
+| ds-db01 | sg-0ae664b77f6ec24c6(ds-webdav), sg-0dfa61c9fb38f457a(ds-admin), sg-03d909a8f7f4db17f(ds-grafana-fe), sg-0a42e83a8bd9d871a(ds-influxdb) | 172.30.0.0/16, 172.31.39.98/32 (admin 사설IP), 220.70.21.247/32 |
+| admin | sg-03eda1bb9275c3ac9(ev-zabbix-be), sg-0ce085805492182b9(EV-VPN-SSH) | 172.31.0.0/16, 3.36.135.196/32 (ev-vpn01 공인IP) |
+| ds-web01 | sg-094b5200942c304a2(ev-admin), sg-0fbb2b88284b2f525(elb01) | 112.164.241.156/32, 121.167.230.81/32, 172.31.0.0/16, 175.125.153.210/32, 220.70.21.247/32, 3.36.135.196/32 (ev-vpn01 공인IP), 61.82.175.25/32 |
+| ev-backend-server | sg-03eda1bb9275c3ac9(ev-zabbix-be), sg-0de95e0fbc310d8e6(ev-lgcentrex-callbackport), sg-0ce085805492182b9(EV-VPN-SSH), sg-0fbb2b88284b2f525(elb01) | 172.31.0.0/16, 3.36.135.196/32 (ev-vpn01 공인IP) |
+| ev-batch-service | sg-0057e0bcbd629133c(ev-vpn), sg-0cd4757fa2273e24c(dbms), sg-0ce085805492182b9(EV-VPN-SSH) | 172.31.0.0/16, 3.36.135.196/32 (ev-vpn01 공인IP) |
+| ev-boot02 | sg-03eda1bb9275c3ac9(ev-zabbix-be), sg-0cd4757fa2273e24c(dbms), sg-0f443b468aec33fd1(device-api), sg-0ce085805492182b9(EV-VPN-SSH), sg-0fbb2b88284b2f525(elb01) | 172.31.0.0/16, 3.36.135.196/32 (ev-vpn01 공인IP) |
+| ev-catm-boot01 | sg-03eda1bb9275c3ac9(ev-zabbix-be), sg-0f443b468aec33fd1(device-api), sg-0ce085805492182b9(EV-VPN-SSH), sg-0fbb2b88284b2f525(elb01) | 172.31.0.0/16, 3.36.135.196/32 (ev-vpn01 공인IP) |
+| ev-catm-main01 | sg-03eda1bb9275c3ac9(ev-zabbix-be), sg-0f443b468aec33fd1(device-api), sg-0ce085805492182b9(EV-VPN-SSH) | 172.31.0.0/16, 3.36.135.196/32 (ev-vpn01 공인IP) |
+| ev-loki-logsearch | sg-039c200be16c1f1aa(ev-alpha-loki), sg-0ce085805492182b9(EV-VPN-SSH) | 172.31.0.0/16, 3.36.135.196/32 (ev-vpn01 공인IP) |
+| ev-me-main01 | sg-03eda1bb9275c3ac9(ev-zabbix-be), sg-0667c54e3b7f24882(ev-me-dev), sg-0ce085805492182b9(EV-VPN-SSH) | 172.31.0.0/16, 3.36.135.196/32 (ev-vpn01 공인IP) |
+| ev-nbiot-main01 | sg-03eda1bb9275c3ac9(ev-zabbix-be), sg-0f443b468aec33fd1(device-api), sg-0ce085805492182b9(EV-VPN-SSH) | 172.31.0.0/16, 3.36.135.196/32 (ev-vpn01 공인IP) |
+| ev-ocpp-main-02 | sg-0e6e0295b7bcbebd2(ds-test-websocket), sg-03eda1bb9275c3ac9(ev-zabbix-be), sg-025451570771b59e4(ocpp-test), sg-0ce085805492182b9(EV-VPN-SSH) | 172.31.0.0/16, 3.36.135.196/32 (ev-vpn01 공인IP) |
+| ev-roamvpn | sg-0225f269975c02b83(ev-rdp) | - |
+| ev-tcp-beta2 | sg-025451570771b59e4(ocpp-test), sg-0f443b468aec33fd1(device-api), sg-0fc3e4950beb6981d(ev-temp-nginx-s3), sg-0ce085805492182b9(EV-VPN-SSH) | 172.31.0.0/16, 3.36.135.196/32 (ev-vpn01 공인IP) |
+| ev-vpn01 | sg-0057e0bcbd629133c(ev-vpn), sg-094b5200942c304a2(ev-admin) | 112.164.241.156/32, 121.167.230.81/32, 172.31.0.0/16, 175.125.153.210/32, 220.70.21.247/32, 3.36.135.196/32 (ev-vpn01 공인IP), 61.82.175.25/32 |
+| ev-web-dev | sg-015e39a406fae20ec(ev-web-tomcat), sg-0f443b468aec33fd1(device-api), sg-0de95e0fbc310d8e6(ev-lgcentrex-callbackport), sg-0ce085805492182b9(EV-VPN-SSH), sg-0fbb2b88284b2f525(elb01) | 172.31.0.0/16, 3.36.135.196/32 (ev-vpn01 공인IP) |
+| ev-web01 | sg-015e39a406fae20ec(ev-web-tomcat), sg-0cd642532f7298851(elasticache-ec2-ev-web-cache:i-081a65e4d0544420a), sg-0ce085805492182b9(EV-VPN-SSH), sg-0fbb2b88284b2f525(elb01) | 172.31.0.0/16, 3.36.135.196/32 (ev-vpn01 공인IP) |
+| ds-bridge | sg-0a82955ce94ed1870(ds-bridge-ssh) | 0.0.0.0/0, 172.30.0.0/16 |
+| ds-dev | sg-099d54aef01211896(influx-fe) | - |
+| ev-ftp | sg-04cbd891261c3aad9(ev-ftp) | 172.31.0.0/16 |
+| ev-msk-client | sg-0f76738da854a682a(ev-vpn) | 125.129.25.29/32 |
+
+### 검증
+1. 기록표 재생성: 아래 readonly 명령으로 JSON 수집 후 대조 (원본 JSON·분석 스크립트는 세션 임시 폴더에만 있었음)
+   ```
+   aws ec2 describe-instances --output json > instances.json
+   aws ec2 describe-instance-connect-endpoints --output json > eice.json
+   aws ssm describe-instance-information --output json > ssm.json
+   aws ec2 describe-security-groups --output json > sg.json
+   aws ec2 describe-key-pairs --output json > keys.json
+   aws ec2 describe-launch-templates --output json > lt.json
+   aws ec2 describe-images --owners self --output json > images.json
+   ```
+   - PowerShell `>` 출력은 UTF-8 BOM 포함 → python 에서 `encoding='utf-8-sig'` 로 읽기
+2. 서버별 🔶, ⬜ 항목은 가이드 2~5장 절차로 실제 접속 시험·서버 안 확인 후 ✅ 로 갱신
+
+## 접속 경로 1단계 자동 점검 스크립트
+### 구현내역
+1. kube-infra `devops/2026-12-22_EICE_SSM_keypair_check/check_access.py` (python 표준 라이브러리 + aws CLI, CloudShell 에서도 실행)
+   - EICE: VPC EICE 존재, 서버 SG 인바운드(EICE SG 참조 또는 EICE ENI IP 포함 대역, Windows 는 3389), EICE SG 아웃바운드, 양쪽 NACL
+   - SSM: PingStatus, 인스턴스 역할 정책의 `ssm:UpdateInstanceInformation`·`ssmmessages:OpenControlChannel` 허용, 아웃바운드 443, DHMC, 파라미터 읽기 노출 경고
+   - 비상: admin 서버 → 대상 22번 SG 양방향, VPC 간 라우팅(피어링), NACL. 복구 키 등록은 ⬜
+   - 22번 출발지 분류 (전체공개, 공인IP(소유 인스턴스 표시), VPC대역, admin 사설 IP, EICE/admin SG 공용 여부)
+   - 계정 단위: 키 페어별 사용 대수, 키 지정 시작 템플릿, 자체 AMI, EICE SG 공용 여부, EICE 없는 VPC
+   - 출력: `out/report-<시각>.md|json`, `out/snapshot-<시각>/` (`--from-snapshot` 으로 재판정). `out/` 은 gitignore
+2. 첫 실행 결과(2026-12-22)는 위 전환 기록표와 일치. 추가 확인 사항
+   - DHMC 꺼짐 (`$None`)
+   - VPC-DS 서버 3대 비상 경로는 admin 사설 IP(/32) 규칙 + 피어링으로 망 허용
+   - SSM Online 인 EKS beta 노드 3대·ev-voice-agent 역할에 SSM 파라미터 읽기 허용 (가이드 3-1 경고 대상)
+3. 한계: IAM Resource·Condition, TGW, 프리픽스 목록, 서버 안 상태(패키지·sshd·에이전트·authorized_keys) 미평가
+
+### 검증
+1. `python check_access.py` (readonly default 프로파일) → `out/report-*.md` 생성, 34대 판정
+2. 기존 수작업 기록표(위 섹션)와 EICE·SSM·22번 판정 대조
+
+## 접속 경로 2단계 실제 접속 시험 스크립트
+### 구현내역
+1. 현재 readonly 역할(`LocalReadOnly` = ReadOnlyAccess + DenySecrets)은 `SendSSHPublicKey`, `OpenTunnel`, `StartSession`, `SendCommand` 모두 implicitDeny (simulate-principal-policy 로 확인) → 실제 시험은 접속 권한이 있는 계정으로 CloudShell 에서 실행
+2. `check_eice_connect.sh`
+   - 대상: 기본은 키 페어가 있는 running Linux, `-a` 전체, 인스턴스 ID 지정 가능
+   - 서버마다 1회용 ed25519 키 전송 → `ssh -o ProxyCommand="aws ec2-instance-connect open-tunnel ..."` → `sudo -n whoami`, OS, `ec2-instance-connect` 패키지 버전
+   - OS 계정 `ec2-user` → `ubuntu` 순서로 시도 (`-u` 로 변경), `publickey` 거부 시 다음 계정
+   - 판정: 접속 성공 / sudo 실패 / 인증 실패 / 연결 실패 / 키 전송 실패 / 터널 권한 없음 / EICE 없음, Windows 는 건너뜀
+3. `check_ssm_connect.sh`
+   - 대상: 기본은 running 전체, `-k` 키 페어 서버만
+   - PingStatus 가 Online 이 아니면 접속 시도 없이 원인 표시 (역할 없음 / 역할 있음 / ConnectionLost 등)
+   - Online 이면 `ssm start-session --document-name AWS-StartNonInteractiveCommand` 로 접속 계정, `sudo -n whoami`, OS 확인 (Windows 는 PowerShell `whoami`)
+   - 가이드 8장 정책은 `SSM-SessionManagerRunShell` 문서만 허용 → 시험용으로 `AWS-StartNonInteractiveCommand` 문서 허용 필요
+4. 공통: 서버 1대씩 순서대로, 결과 `*-result-<시각>/result.md` + 서버별 로그, 서버 설정 변경 없음 (CloudTrail·sshd 로그에 기록)
+
+### 검증
+1. `bash -n` 문법 확인만 완료 (2026-12-22). 실제 CloudShell 실행은 사용자가 진행
+2. 첫 실행 시 확인: 🔶 서버 1대 지정 실행(`./check_eice_connect.sh <ID>`) → 결과·로그 형식 확인 후 전체 실행
+3. Windows SSM 비대화형 세션 동작은 미검증
+
+## 범위 밖 요구사항
+1. readonly 계정이므로 리소스 변경 작업은 범위 밖
