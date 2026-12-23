@@ -63,34 +63,42 @@
    - 버전: 3.3.x 6대, 3.2.1705 2대, 3.1.1732 2대, 3.0.x 3대, **2.3.x 4대**(ds-api01·ds-db01 2.3.714, ev-me-main01 2.3.1319, ev-nbiot-main01 2.3.612). Session Manager 최소 요건(2.3.68)은 모두 충족
    - IMDSv2 필수 서버(ev-ocpp-main-02, ev-batch-service, ev-loki-logsearch)는 3.2 이상
    - 미확인: ds-web01(EICE 실패), 정지 4대, ev-roamvpn(Windows)
+14. **SSM 역할 연결 후 실제 접속 (2026-12-23 CloudShell `check_ssm_connect.sh`):** running 키 페어 Linux 16대 모두 ssm-user 접속·`sudo -n whoami`=root 성공 → EICE·SSM 둘 다 확인
+   - 대상: admin, ds-api01, ds-api02, ds-db01, ev-backend-server, ev-boot02, ev-catm-boot01, ev-catm-main01, ev-loki-logsearch, ev-me-main01, ev-nbiot-main01, ev-ocpp-main-02, ev-tcp-beta2, ev-vpn01, ev-web01, ev-web-dev
+   - 에이전트: 모두 3.3.x (3.3.5828.0 12대, 3.3.4793.0 Ubuntu 3대, 3.3.6133.0 ev-loki-logsearch). 2.3.x 4대 포함 전체를 `eice_ssm_agent.sh -U` 로 업데이트 (사용자 실행, 2026-12-23)
+   - ev-batch-service 는 결과표에 없음 → **[결정 2026-12-23] 정지, 종료 예정** (정지 서버 6대에 포함, `-E` 역할 작업 불필요)
+   - **ev-roamvpn(Windows): `LegacyVmSsmRole` 연결됐지만 미등록** → Windows 에이전트 설치·서비스 상태, 아웃바운드 443 확인 필요. **[결정 2026-12-23] 처리 방법은 Linux 서버 정리 후 마지막에 다시 논의**
+   - sk-prod EKS 노드 6대(prod-egress 2, sk-prod-node-group02 4)는 여전히 미등록. 노드그룹 역할에 SSM 정책 없음, 스크립트가 EKS 노드는 건너뜀
+   - 키 페어 없는 서버(EKS beta 노드 3, ev-alpha-ng, ev-voice-agent)는 22일과 같이 성공
 
 ### 전환 기록표
 
 - EICE 열: 2026-12-22 CloudShell `check_eice_connect.sh` 실제 접속 결과 반영 (running 키 페어 Linux 18대: 성공 17, 실패 1 ds-web01). 전원 `sudo -n whoami` = root. OS 열도 접속 결과의 실제 OS 로 갱신
 - EICE: 정지 서버 4대(ds-bridge, ds-dev, ev-ftp, ev-msk-client)와 Windows(ev-roamvpn)는 시험 대상 아님
-- SSM 열: 2026-12-22 CloudShell `check_ssm_connect.sh`(수정판) 결과 반영. Online 5대 모두 접속·sudo 성공, 나머지는 미등록 확인 (1단계 판정과 일치)
+- SSM 열: 2026-12-23 `ssm_attach_role.sh` 역할 연결 후 CloudShell `check_ssm_connect.sh` 결과 반영. running 키 페어 Linux 16대 접속·sudo 성공, ev-roamvpn 미등록 (주요 발견 14)
+- 상태 열: ds-web01, ev-batch-service 는 2026-12-23 정지 (정지 6대 종료 예정)
 
 | 서버 | 인스턴스 ID | 상태 | VPC | 키 페어 | OS | EICE | SSM | 비상 | 키 사용처 | 키 제거 | 22번 정리 | 담당 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| ds-api01 | i-049aede4765d4928d | running | DS | starkoff-seoul | Amazon Linux 2 ⚠️EOL | ✅ 접속 성공 (ec2-user, pkg 1.1-12) | ❌ 역할 없음 (2단계 확인) | ⬜ | ⬜ | ⬜ | ❌ 공인IP 1, VPC대역, 사설IP 1 |  |
-| ds-api02 | i-0de6ebd0200d45738 | running | DS | starkoff-seoul | Amazon Linux 2 ⚠️EOL | ✅ 접속 성공 (ec2-user, pkg 1.1-19) | ❌ 역할 없음 (2단계 확인) | ⬜ | ⬜ | ⬜ | ❌ 공인IP 1, VPC대역, 사설IP 1 |  |
-| ds-db01 | i-0fda19b05349a8d8d | running | DS | starkoff-seoul | Amazon Linux 2 ⚠️EOL | ✅ 접속 성공 (ec2-user, pkg 1.1-12) | ❌ 역할 없음 (2단계 확인) | ⬜ | ⬜ | ⬜ | ❌ 공인IP 1, VPC대역, 사설IP 1 |  |
-| admin | i-02ecf95abdbd41e6d | running | EV | starkoff-seoul | Amazon Linux 2 ⚠️EOL | ✅ 접속 성공 (ec2-user, pkg 1.1-19) | ❌ 역할 없음 (2단계 확인) | 해당없음 (admin 본인) | ⬜ | ⬜ | ❌ 공인IP 1, VPC대역 |  |
-| ds-web01 | i-0a70c88482a61c6fa | running | EV | starkoff-seoul | Ubuntu 20.04 ⚠️EOL | ❌ 연결 실패 (2단계 시험, 원인 확인 필요) | ❌ 역할 없음 (2단계 확인) | ⬜ | ⬜ | ⬜ | ❌ 공인IP 6, VPC대역 |  |
-| ev-backend-server | i-0d6d3b5038f1672ec | running | EV | starkoff-seoul | Ubuntu 20.04.3 ⚠️EOL | ✅ 접속 성공 (ubuntu, pkg 1.1.12) | ❌ 역할 없음 (2단계 확인) | ⬜ | ⬜ | ⬜ | ❌ 공인IP 1, VPC대역 |  |
-| ev-batch-service | i-061673959f3adb729 | running | EV | starkoff-seoul | Amazon Linux 2023 | ✅ 접속 성공 (ec2-user, pkg 1.1-19) | ❌ 미등록 (역할 있음) (2단계 확인) | ⬜ | ⬜ | ⬜ | ❌ 공인IP 1, VPC대역 |  |
-| ev-boot02 | i-00c32b0a4e8a078ec | running | EV | starkoff-seoul | Ubuntu 20.04.2 ⚠️EOL | ✅ 접속 성공 (ubuntu, pkg 1.1.12) | ❌ 역할 없음 (2단계 확인) | ⬜ | ⬜ | ⬜ | ❌ 공인IP 1, VPC대역 |  |
-| ev-catm-boot01 | i-0a4590aba4fdafe4e | running | EV | starkoff-seoul | Amazon Linux 2 ⚠️EOL | ✅ 접속 성공 (ec2-user, pkg 1.1-14) | ❌ 역할 없음 (2단계 확인) | ⬜ | ⬜ | ⬜ | ❌ 공인IP 1, VPC대역 |  |
-| ev-catm-main01 | i-0fa43b387b0b5efe7 | running | EV | starkoff-seoul | Amazon Linux 2 ⚠️EOL | ✅ 접속 성공 (ec2-user, pkg 1.1-14) | ❌ 역할 없음 (2단계 확인) | ⬜ | ⬜ | ⬜ | ❌ 공인IP 1, VPC대역 |  |
-| ev-loki-logsearch | i-02af6eb2b8dc99408 | running | EV | starkoff-seoul | Amazon Linux 2023.5 | ✅ 접속 성공 (ec2-user, pkg 1.1-19) | ❌ 역할 없음 (2단계 확인) | ⬜ | ⬜ | ⬜ | ❌ 공인IP 1, VPC대역 |  |
-| ev-me-main01 | i-080d68f89b0bff312 | running | EV | starkoff-seoul | Amazon Linux 2 ⚠️EOL | ✅ 접속 성공 (ec2-user, pkg 1.1-12) | ❌ 역할 없음 (2단계 확인) | ⬜ | ⬜ | ⬜ | ❌ 공인IP 1, VPC대역 |  |
-| ev-nbiot-main01 | i-0cfe9e7a842150965 | running | EV | starkoff-seoul | Amazon Linux 2 ⚠️EOL | ✅ 접속 성공 (ec2-user, pkg 1.1-9) | ❌ 역할 없음 (2단계 확인) | ⬜ | ⬜ | ⬜ | ❌ 공인IP 1, VPC대역 |  |
-| ev-ocpp-main-02 | i-0bfd3150d6e9954c4 | running | EV | starkoff-seoul | Amazon Linux 2 ⚠️EOL | ✅ 접속 성공 (ec2-user, pkg 1.1-19) | ❌ 역할 없음 (2단계 확인) | ⬜ | ⬜ | ⬜ | ❌ 공인IP 1, VPC대역 |  |
-| ev-roamvpn | i-0ff19ce8ba71fd5ad | running | EV | starkoff-seoul | Windows | ❌ 3389 미허용 (RDP 터널 가능) | ❌ 역할 없음 (2단계 확인) | 해당없음 (Windows) | ⬜ | ⬜ | ✅ 22번 규칙 없음 |  |
-| ev-tcp-beta2 | i-04b5186b1261ef179 | running | EV | starkoff-seoul | Amazon Linux 2 ⚠️EOL | ✅ 접속 성공 (ec2-user, pkg 1.1-19) | ❌ 역할 없음 (2단계 확인) | ⬜ | ⬜ | ⬜ | ❌ 공인IP 1, VPC대역 |  |
-| ev-vpn01 | i-0240feb8c0eaea109 | running | EV | starkoff-seoul | Ubuntu 22.04.2 | ✅ 접속 성공 (ubuntu, pkg 1.1.14) | ❌ 역할 없음 (2단계 확인) | ⬜ | ⬜ | ⬜ | ❌ 공인IP 6, VPC대역 |  |
-| ev-web-dev | i-0a927c7010ac14c05 | running | EV | starkoff-seoul | Amazon Linux 2 ⚠️EOL | ✅ 접속 성공 (ec2-user, pkg 1.1-19) | ❌ 역할 없음 (2단계 확인) | ⬜ | ⬜ | ⬜ | ❌ 공인IP 1, VPC대역 |  |
-| ev-web01 | i-081a65e4d0544420a | running | EV | starkoff-seoul | Amazon Linux 2 ⚠️EOL | ✅ 접속 성공 (ec2-user, pkg 1.1-15) | ❌ 역할 없음 (2단계 확인) | ⬜ | ⬜ | ⬜ | ❌ 공인IP 1, VPC대역 |  |
+| ds-api01 | i-049aede4765d4928d | running | DS | starkoff-seoul | Amazon Linux 2 ⚠️EOL | ✅ 접속 성공 (ec2-user, pkg 1.1-12) | ✅ 접속 성공 (ssm-user, sudo root, agent 3.3.5828.0) | ⬜ | ⬜ | ⬜ | ❌ 공인IP 1, VPC대역, 사설IP 1 |  |
+| ds-api02 | i-0de6ebd0200d45738 | running | DS | starkoff-seoul | Amazon Linux 2 ⚠️EOL | ✅ 접속 성공 (ec2-user, pkg 1.1-19) | ✅ 접속 성공 (ssm-user, sudo root, agent 3.3.5828.0) | ⬜ | ⬜ | ⬜ | ❌ 공인IP 1, VPC대역, 사설IP 1 |  |
+| ds-db01 | i-0fda19b05349a8d8d | running | DS | starkoff-seoul | Amazon Linux 2 ⚠️EOL | ✅ 접속 성공 (ec2-user, pkg 1.1-12) | ✅ 접속 성공 (ssm-user, sudo root, agent 3.3.5828.0) | ⬜ | ⬜ | ⬜ | ❌ 공인IP 1, VPC대역, 사설IP 1 |  |
+| admin | i-02ecf95abdbd41e6d | running | EV | starkoff-seoul | Amazon Linux 2 ⚠️EOL | ✅ 접속 성공 (ec2-user, pkg 1.1-19) | ✅ 접속 성공 (ssm-user, sudo root, agent 3.3.5828.0) | 해당없음 (admin 본인) | ⬜ | ⬜ | ❌ 공인IP 1, VPC대역 |  |
+| ds-web01 | i-0a70c88482a61c6fa | stopped | EV | starkoff-seoul | Ubuntu 20.04 ⚠️EOL | ❌ 연결 실패 (2단계 시험, 원인 확인 필요) | ❌ 역할 없음 (정지, 종료 예정) | ⬜ | ⬜ | ⬜ | ❌ 공인IP 6, VPC대역 |  |
+| ev-backend-server | i-0d6d3b5038f1672ec | running | EV | starkoff-seoul | Ubuntu 20.04.3 ⚠️EOL | ✅ 접속 성공 (ubuntu, pkg 1.1.12) | ✅ 접속 성공 (ssm-user, sudo root, agent 3.3.4793.0) | ⬜ | ⬜ | ⬜ | ❌ 공인IP 1, VPC대역 |  |
+| ev-batch-service | i-061673959f3adb729 | stopped | EV | starkoff-seoul | Amazon Linux 2023 | ✅ 접속 성공 (ec2-user, pkg 1.1-19) | ❌ 미등록 (역할 있음, 정지·종료 예정) | ⬜ | ⬜ | ⬜ | ❌ 공인IP 1, VPC대역 |  |
+| ev-boot02 | i-00c32b0a4e8a078ec | running | EV | starkoff-seoul | Ubuntu 20.04.2 ⚠️EOL | ✅ 접속 성공 (ubuntu, pkg 1.1.12) | ✅ 접속 성공 (ssm-user, sudo root, agent 3.3.4793.0) | ⬜ | ⬜ | ⬜ | ❌ 공인IP 1, VPC대역 |  |
+| ev-catm-boot01 | i-0a4590aba4fdafe4e | running | EV | starkoff-seoul | Amazon Linux 2 ⚠️EOL | ✅ 접속 성공 (ec2-user, pkg 1.1-14) | ✅ 접속 성공 (ssm-user, sudo root, agent 3.3.5828.0) | ⬜ | ⬜ | ⬜ | ❌ 공인IP 1, VPC대역 |  |
+| ev-catm-main01 | i-0fa43b387b0b5efe7 | running | EV | starkoff-seoul | Amazon Linux 2 ⚠️EOL | ✅ 접속 성공 (ec2-user, pkg 1.1-14) | ✅ 접속 성공 (ssm-user, sudo root, agent 3.3.5828.0) | ⬜ | ⬜ | ⬜ | ❌ 공인IP 1, VPC대역 |  |
+| ev-loki-logsearch | i-02af6eb2b8dc99408 | running | EV | starkoff-seoul | Amazon Linux 2023.5 | ✅ 접속 성공 (ec2-user, pkg 1.1-19) | ✅ 접속 성공 (ssm-user, sudo root, agent 3.3.6133.0) | ⬜ | ⬜ | ⬜ | ❌ 공인IP 1, VPC대역 |  |
+| ev-me-main01 | i-080d68f89b0bff312 | running | EV | starkoff-seoul | Amazon Linux 2 ⚠️EOL | ✅ 접속 성공 (ec2-user, pkg 1.1-12) | ✅ 접속 성공 (ssm-user, sudo root, agent 3.3.5828.0) | ⬜ | ⬜ | ⬜ | ❌ 공인IP 1, VPC대역 |  |
+| ev-nbiot-main01 | i-0cfe9e7a842150965 | running | EV | starkoff-seoul | Amazon Linux 2 ⚠️EOL | ✅ 접속 성공 (ec2-user, pkg 1.1-9) | ✅ 접속 성공 (ssm-user, sudo root, agent 3.3.5828.0) | ⬜ | ⬜ | ⬜ | ❌ 공인IP 1, VPC대역 |  |
+| ev-ocpp-main-02 | i-0bfd3150d6e9954c4 | running | EV | starkoff-seoul | Amazon Linux 2 ⚠️EOL | ✅ 접속 성공 (ec2-user, pkg 1.1-19) | ✅ 접속 성공 (ssm-user, sudo root, agent 3.3.5828.0) | ⬜ | ⬜ | ⬜ | ❌ 공인IP 1, VPC대역 |  |
+| ev-roamvpn | i-0ff19ce8ba71fd5ad | running | EV | starkoff-seoul | Windows | ❌ 3389 미허용 (RDP 터널 가능) | ❌ 미등록 (LegacyVmSsmRole 연결됨, Windows 에이전트·443 확인 필요) | 해당없음 (Windows) | ⬜ | ⬜ | ✅ 22번 규칙 없음 |  |
+| ev-tcp-beta2 | i-04b5186b1261ef179 | running | EV | starkoff-seoul | Amazon Linux 2 ⚠️EOL | ✅ 접속 성공 (ec2-user, pkg 1.1-19) | ✅ 접속 성공 (ssm-user, sudo root, agent 3.3.5828.0) | ⬜ | ⬜ | ⬜ | ❌ 공인IP 1, VPC대역 |  |
+| ev-vpn01 | i-0240feb8c0eaea109 | running | EV | starkoff-seoul | Ubuntu 22.04.2 | ✅ 접속 성공 (ubuntu, pkg 1.1.14) | ✅ 접속 성공 (ssm-user, sudo root, agent 3.3.4793.0) | ⬜ | ⬜ | ⬜ | ❌ 공인IP 6, VPC대역 |  |
+| ev-web-dev | i-0a927c7010ac14c05 | running | EV | starkoff-seoul | Amazon Linux 2 ⚠️EOL | ✅ 접속 성공 (ec2-user, pkg 1.1-19) | ✅ 접속 성공 (ssm-user, sudo root, agent 3.3.5828.0) | ⬜ | ⬜ | ⬜ | ❌ 공인IP 1, VPC대역 |  |
+| ev-web01 | i-081a65e4d0544420a | running | EV | starkoff-seoul | Amazon Linux 2 ⚠️EOL | ✅ 접속 성공 (ec2-user, pkg 1.1-15) | ✅ 접속 성공 (ssm-user, sudo root, agent 3.3.5828.0) | ⬜ | ⬜ | ⬜ | ❌ 공인IP 1, VPC대역 |  |
 | ds-bridge | i-0dd8b3eb782aec860 | stopped | DS | starkoff-seoul | AL2 ⚠️EOL | 🔶 시험 필요 (VPC대역 규칙) | ❌ 역할 없음 | ⬜ | ⬜ | ⬜ | ❌ 0.0.0.0/0, VPC대역 |  |
 | ds-dev | i-051a997d6925eb667 | stopped | EV | starkoff-seoul | AL2 ⚠️EOL | ❌ 22번 미허용 | ❌ 역할 없음 | ⬜ | ⬜ | ⬜ | ✅ 22번 규칙 없음 |  |
 | ev-ftp | i-081aa955498bb6234 | stopped | EV | starkoff-seoul | AL2023 | 🔶 시험 필요 (VPC대역 규칙) | ❌ 미등록 (역할 있음) | ⬜ | ⬜ | ⬜ | ❌ VPC대역 |  |
@@ -201,7 +209,8 @@
 4. `eice_ssm_agent.sh`: 없음 → 설치(Ubuntu snap, AL dnf/yum, 실패 시 리전 S3 공식 패키지), 멈춤 → 켜기, `-U` 업데이트, `-R` 재시작
 5. `eice_lock_users.sh -p 계획`: 계획 파일 계정만 잠금(셸 nologin, `usermod -L`, `authorized_keys` 비우기). 삭제 안 함. root·ec2-user·ubuntu·접속 계정·UID<1000 제외
 6. `eice_remove_key.sh`: SSM Online + SSM 세션(`id -un`) 성공 + EICE 접속 성공 서버만, 모든 계정 `authorized_keys` 에서 공개키 본문 일치 줄 제거 (옵션·주석 무관, 소유자·권한 유지)
-7. 변경 스크립트는 기본 시험 모드, `-y` 로만 적용. 문서: 폴더 `README.md` 3단계, `doc/ssh-access-check.md`, `.gitignore` 를 `*-result-*/`, `plan.tsv` 로 변경
+7. 2026-12-23 수정: `ssm-user`(SSM 세션 접속 계정)를 잠금 후보·잠금 대상에서 항상 제외 (`eice_lib.sh` `BASE_USERS`, `eice_lock_users.sh` 원격 스크립트에 전달). `eice_inventory.sh` 의 `lock-plan.tsv` 기본값을 잠금으로 변경 (줄 앞 # 없음, 잠그지 않을 계정만 # 를 붙임)
+8. 변경 스크립트는 기본 시험 모드, `-y` 로만 적용. 문서: 폴더 `README.md` 3단계, `doc/ssh-access-check.md`, `.gitignore` 를 `*-result-*/`, `plan.tsv` 로 변경
 
 ### 검증
 1. `bash -n`: 스크립트 5개 + 생성되는 원격 스크립트 4개 문법 확인 (2026-12-23)
@@ -211,7 +220,7 @@
 
 ## SSM 역할 연결 스크립트
 ### 구현내역
-1. 2026-12-23 결정: ds-web01 정지. 정지 서버 5대(ds-bridge, ds-dev, ev-ftp, ev-msk-client, ds-web01)는 이슈 없으면 종료 → 역할 연결 대상은 running 키 페어 서버
+1. 2026-12-23 결정: ds-web01 정지. 정지 서버 5대(ds-bridge, ds-dev, ev-ftp, ev-msk-client, ds-web01)는 이슈 없으면 종료 → 역할 연결 대상은 running 키 페어 서버. 이후 ev-batch-service 도 정지·종료 예정 (6대)
 2. `ssm_attach_role.sh` (CloudShell, AWS API 만 사용)
    - 공용 역할 `LegacyVmSsmRole`: 가이드 [3-1] 그대로 (신뢰 ec2.amazonaws.com, `AmazonSSMManagedInstanceCore`, 인라인 `deny-ssm-parameters`: GetParameter·GetParameters·GetParametersByPath·GetParameterHistory 거부, 같은 이름 인스턴스 프로파일). 있으면 빠진 정책만 추가
    - 역할 없는 서버: `associate-iam-instance-profile` ([3-2]). 새 프로파일 전파 지연 대비 첫 서버 최대 60초 재시도
@@ -223,7 +232,7 @@
 ### 검증
 1. `bash -n` 통과, `eice_ssm_agent.sh` 원격 스크립트 생성 후 문법 확인
 2. 가짜 aws 명령(고정 응답)으로 `ssm_attach_role.sh` 시험 모드·적용·`-E` 확인: 역할 생성 5단계, 첫 연결 실패 후 재시도 성공, EKS·ASG 건너뜀, 키 페어 없는 서버 조용히 제외, 기존 역할 서버 `-E` 없으면 건너뜀·있으면 두 정책 추가, rollback.sh 내용
-3. 미검증: 실제 IAM·EC2 호출 (쓰기 권한 계정으로 1대 먼저)
+3. 2026-12-23 CloudShell 실제 실행: 역할 연결 후 `check_ssm_connect.sh` 로 running 키 페어 Linux 16대 SSM 접속·sudo 성공 확인 (주요 발견 14). ev-roamvpn 은 역할만 연결되고 미등록
 
 ## 범위 밖 요구사항
 1. readonly 계정이므로 리소스 변경 작업은 범위 밖

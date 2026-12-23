@@ -15,15 +15,17 @@
 - [x] eice_*.sh 5개(공용 eice_lib.sh 포함)에 줄별 설명 주석 추가 (코드 변경 없음) [세션#2, 2026-12-23]
 - [x] eice_*.sh 문제 수정: 키 제거 때 백업 확인, deb 패키지 주소, 잠금 되돌리기 때 원래 잠긴 비밀번호 유지, 키 로그인 기록이 로그 파일을 안 보던 문제·시작 시점 (가짜 파일 시험만, 실제 서버 시험 전) [세션#2, 2026-12-23]
 - [x] eice_lock_users.sh 백업·키 비우기 실패를 "실패" 로 표시, 백업 실패 시 계정 변경 안 함 (가짜 파일 시험만) [세션#2, 2026-12-23]
-- [ ] CloudShell 에서 eice_inventory.sh 실행 → 에이전트·추가 계정·starkoff 키 위치·사용 기록 확인
+- [ ] CloudShell 에서 eice_inventory.sh 실행 → 에이전트·추가 계정(로그인 계정 현황)·starkoff 키 위치·사용 기록 확인 → lock-plan.tsv 로 eice_lock_users.sh -p 잠금 진행 (2026-12-23 결정: 계정 현황·잠금은 이 두 스크립트로)
 - [ ] eice_lock_users.sh, eice_ssm_agent.sh 실제 서버 1대 시험 (usermod·패키지 설치 미검증)
 - [x] 키 페어 서버 SSM 에이전트 설치·버전 확인: EICE 접속 17대 전부 설치·active, 설치 필요 없음 (agent-result-20261223-051307) [세션#1, 2026-12-23]
-- [ ] 역할 연결 직후 `eice_ssm_agent.sh -y -R` 로 에이전트 재시작 (미등록 상태로 오래 돈 에이전트의 재시도 대기 회피)
-- [ ] 2.3.x 구버전 에이전트 4대(ds-api01, ds-db01 2.3.714 / ev-me-main01 2.3.1319 / ev-nbiot-main01 2.3.612) 업데이트 (`-U`, rpm 저장소 업데이트 무반응 문제 확인 후)
-- [ ] 에이전트 미확인 서버: ev-roamvpn(Windows). 정지 5대는 종료 예정이라 제외
+- [x] ~~역할 연결 직후 `eice_ssm_agent.sh -y -R` 로 에이전트 재시작~~ → 역할 연결 후 16대 모두 SSM 접속 성공 [세션#1, 2026-12-23]
+- [x] SSM 에이전트 전체 `-U` 업데이트 (사용자 실행): 16대 모두 3.3.x, 2.3.x 4대 → 3.3.5828.0 [세션#1, 2026-12-23]
+- [ ] 에이전트 미확인 서버: ev-roamvpn(Windows). 정지 6대는 종료 예정이라 제외
 - [x] SSM 역할 연결 스크립트 ssm_attach_role.sh 작성, eice_ssm_agent.sh -U(rpm) 버전 그대로일 때 S3 rpm 재설치 수정 [세션#1, 2026-12-23]
-- [ ] ssm_attach_role.sh 실행: 시험 모드 → 1대 -y → 나머지 -y → eice_ssm_agent.sh -y -R → check_ssm_connect.sh -k (쓰기 권한 계정)
-- [ ] ev-batch-service 기존 역할(ev-batch-service-log-upload)의 앱 SSM 파라미터 사용 확인 후 ssm_attach_role.sh -y -E
+- [x] ssm_attach_role.sh 실행 + check_ssm_connect.sh: running 키 페어 Linux 16대 SSM 접속·sudo 성공, ev-roamvpn 은 역할만 연결·미등록 [세션#1, 2026-12-23]
+- [x] ssm-user 잠금 제외, lock-plan.tsv 기본값 잠금(# 없음)으로 변경 (bash -n 만 확인) [세션#1, 2026-12-23]
+- [x] ~~ev-batch-service 기존 역할에 ssm_attach_role.sh -y -E~~ → 서버 정지, 종료 대상으로 전환 [세션#1, 2026-12-23]
+- [ ] ev-roamvpn(Windows) 처리 방법 논의 (SSM 미등록: 에이전트·443, RDP 터널, 키 제거 방식) — Linux 정리 후 마지막에 [결정 2026-12-23]
 - [x] ~~ds-web01 EICE 연결 실패 원인 확인~~ → 서버 정지, 종료 대상으로 전환 [세션#1, 2026-12-23]
 - [ ] ev-roamvpn(Windows) EICE RDP 터널 별도 확인
 - [ ] admin 서버 폐기 (새 admin·`vm-recovery` 미생성 결정). 조건: 전 서버 EICE·SSM 둘 다 확인. 폐기 전 다른 용도 이전 확인: sk-prod EKS API 443(`eks-cluster-sg-sk-prod-*`), ds-mysql 3306, Zabbix 10050/10051(`ev-zabbix-be`), `/dev/sdb` 데이터
@@ -35,7 +37,7 @@
 - [ ] 점검 대상 제로데이 취약점(CVE) 및 점검 범위 결정 (EKS 노드 포함 여부)
 - [ ] 보안점검 항목 정의 (OS/패키지 버전, 보안그룹 등)
 - [ ] 기록표 서버별 담당자 지정
-- [ ] 정지 서버 5대(ds-bridge, ds-dev, ev-ftp, ev-msk-client, ds-web01) 종료(삭제) — 이슈 없으면 종료 결정 (2026-12-23). 종료 전 필요 데이터·EIP·DNS 확인
+- [ ] 정지 서버 6대(ds-bridge, ds-dev, ev-ftp, ev-msk-client, ds-web01, ev-batch-service) 종료(삭제) — 이슈 없으면 종료 결정 (2026-12-23). 종료 전 필요 데이터·EIP·DNS 확인
 - [ ] ds-bridge 22번 0.0.0.0/0 규칙 조치
 - [ ] `test-ec2-keypair`, `starkoff-eks-seoul` 키 페어, `OCPP-server` AMI, `ev-esdev` 시작 템플릿 정리 여부 결정
 - [ ] EICE 전용 SG 생성 및 교체 (VPC-EV `admin`, VPC-DS `ds-admin` 공용 사용 중)

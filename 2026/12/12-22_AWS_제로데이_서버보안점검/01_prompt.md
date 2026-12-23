@@ -49,3 +49,11 @@
 - 사용자: eice_lock_users.sh 도 키 비우기 실패 시 실패로 표시하도록 고쳐주세요 [결정]
 - 사용자: kube-infra/devops/2026-12-22_EICE_SSM_keypair_check/out/agent-result-20261223-051307.md 파일을 보면 설치할건 따로 없는걸로 보이고 인스턴스에 역할만 추가하면 SSM 이 동작하는걸로 보이는데 맞나요? (eice_ssm_agent.sh 시험 모드 결과 첨부: 17대 전부 설치·active)
 - 사용자: ds-web01 은 정지됐습니다. 나머지 정지서버들과 함께 이슈가 발견되지 않으면 종료예정. 역할추가를 위한 스크립트를 추가해주시고 4번문제 -U 도 함께 수정해주세요. [결정]
+- 사용자: i-075c5c0536f1f8317 이 인스턴스는 뭔가요? beta-gen2-egress 라고 나오는데
+- 사용자: SSM 모두 접속성공한 것 같습니다. 02_spec.md 에 현황업데이트 해주세요 (check_ssm_connect.sh 결과표 첨부: 키 페어 Linux 16대 성공, ev-roamvpn·sk-prod EKS 6대 미등록)
+- 사용자: 1. ev-batch-service 도 정지되었고 종료예정입니다. 2. ev-roamvpn 은 윈도우니까 마지막에 어떻게 처리할지 다시 논의해봅시다. 3. 에이전트 버전을 모두 -U 옵션으로 업데이트 걸었습니다. 4. eice_remove_key.sh 가 현재 starkoff-seoul 키 여부만 검사하는 것 같습니다. -y 옵션 없이 수행했을 때 nologin 으로 변경할 사용자 계정도 표시하도록 스크립트를 수정해주세요. [결정]
+- 사용자: 제가 eice_inventory.sh 와 eice_lock_users.sh 에 구현되어있는 부분을 파악하지못하고 요청했네요. 두 스크립트에서 유저 로그인 계정 현황과 잠금여부를 진행할게요. eice_remove_key.sh 는 롤백해주세요. [결정]
+- 사용자: eice_lock_users.tsv 에 ssm-user 가 표시됩니다. ssm-user 는 잠그면 SSM 접속이 안되는거죠?
+- 클로드: ssm-user 를 잠금 후보·잠금 대상에서 빼도록 eice_lib.sh, eice_lock_users.sh 와 문서를 고칠까요?
+- 사용자: 네, ssm-user 제외하도록 수정해주시고 기본값으로 잠그도록 lock-plan.tsv 맨앞 # 을 빼주세요. [결정]
+- 사용자: ctx kube-infra 커밋하고 푸시해주세요
