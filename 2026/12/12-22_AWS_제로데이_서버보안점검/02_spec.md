@@ -59,6 +59,11 @@
 12. **SSM 실제 접속(2026-12-22 CloudShell):** Online 5대(EKS beta 노드 3, ev-alpha-ng, ev-voice-agent) 모두 ssm-user 접속·`sudo -n whoami`=root 성공. 키 페어 서버 23대는 SSM 0대 (running 19대 미등록 확인)
    - 수정판 스크립트(명령별 세션) 동작 확인. EICE 가 예비 경로 없이 유일한 무키 접속 경로인 상태 → 가이드 3-1 역할 연결이 다음 순서
 
+13. **SSM 에이전트 (2026-12-23, `eice_ssm_agent.sh` 시험 모드):** EICE 접속 17대 모두 설치·active → 설치 불필요, 역할(SSM 정책)만 붙이면 등록 가능
+   - 버전: 3.3.x 6대, 3.2.1705 2대, 3.1.1732 2대, 3.0.x 3대, **2.3.x 4대**(ds-api01·ds-db01 2.3.714, ev-me-main01 2.3.1319, ev-nbiot-main01 2.3.612). Session Manager 최소 요건(2.3.68)은 모두 충족
+   - IMDSv2 필수 서버(ev-ocpp-main-02, ev-batch-service, ev-loki-logsearch)는 3.2 이상
+   - 미확인: ds-web01(EICE 실패), 정지 4대, ev-roamvpn(Windows)
+
 ### 전환 기록표
 
 - EICE 열: 2026-12-22 CloudShell `check_eice_connect.sh` 실제 접속 결과 반영 (running 키 페어 Linux 18대: 성공 17, 실패 1 ds-web01). 전원 `sudo -n whoami` = root. OS 열도 접속 결과의 실제 OS 로 갱신
@@ -203,6 +208,22 @@
 2. Git Bash 에서 가짜 `authorized_keys`(옵션 붙은 줄, 빈 줄, 다른 키 섞임)로 키 판정·지문, 키 로그인 기록 집계, 제거 시험 모드·적용·재실행(키 없음), `rollback.sh` 내용 확인
 3. 로컬 결과표 awk(추가 계정, starkoff 위치, 기록, 잠금 계획 줄) 가짜 출력으로 확인
 4. 미검증: `usermod` 잠금, 에이전트 설치(`systemctl`·패키지 관리자 필요). Docker 데몬 꺼짐, WSL 계정 변경은 범위 밖이라 생략 → 실제 서버 1대로 시험 모드 → `-y` 순서로 확인
+
+## SSM 역할 연결 스크립트
+### 구현내역
+1. 2026-12-23 결정: ds-web01 정지. 정지 서버 5대(ds-bridge, ds-dev, ev-ftp, ev-msk-client, ds-web01)는 이슈 없으면 종료 → 역할 연결 대상은 running 키 페어 서버
+2. `ssm_attach_role.sh` (CloudShell, AWS API 만 사용)
+   - 공용 역할 `LegacyVmSsmRole`: 가이드 [3-1] 그대로 (신뢰 ec2.amazonaws.com, `AmazonSSMManagedInstanceCore`, 인라인 `deny-ssm-parameters`: GetParameter·GetParameters·GetParametersByPath·GetParameterHistory 거부, 같은 이름 인스턴스 프로파일). 있으면 빠진 정책만 추가
+   - 역할 없는 서버: `associate-iam-instance-profile` ([3-2]). 새 프로파일 전파 지연 대비 첫 서버 최대 60초 재시도
+   - 역할 있는 서버: 역할 교체 없음. `-E` 일 때만 기존 역할에 두 정책 추가. 결과에 같은 역할을 쓰는 다른 서버 표시 (가이드: 앱의 파라미터 사용 확인)
+   - EKS 노드·ASG 서버 건너뜀, 기본 시험 모드, `-y` 적용, 결과 폴더 `rollback.sh`(연결 해제·추가 정책 제거)
+3. `eice_ssm_agent.sh -U` (rpm): `dnf/yum update` 후 버전이 그대로면 S3 최신 rpm 으로 재설치, 그래도 같으면 `⚠️ 버전 그대로`
+4. 문서: 폴더 `README.md` 3단계 2-1, `doc/ssh-access-check.md`(확인·되돌리기·하면 안 되는 것), `CLAUDE.md` 문서 목록
+
+### 검증
+1. `bash -n` 통과, `eice_ssm_agent.sh` 원격 스크립트 생성 후 문법 확인
+2. 가짜 aws 명령(고정 응답)으로 `ssm_attach_role.sh` 시험 모드·적용·`-E` 확인: 역할 생성 5단계, 첫 연결 실패 후 재시도 성공, EKS·ASG 건너뜀, 키 페어 없는 서버 조용히 제외, 기존 역할 서버 `-E` 없으면 건너뜀·있으면 두 정책 추가, rollback.sh 내용
+3. 미검증: 실제 IAM·EC2 호출 (쓰기 권한 계정으로 1대 먼저)
 
 ## 범위 밖 요구사항
 1. readonly 계정이므로 리소스 변경 작업은 범위 밖

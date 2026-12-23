@@ -27,6 +27,7 @@
 - `check_access.py`: EICE·SSM·비상(admin) 접속 경로, 22번 출발지, 키 페어·시작 템플릿·AMI 를 AWS 설정만으로 판정하는 readonly 점검 스크립트 (전환 기록표 md 생성)
 - `check_eice_connect.sh`, `check_ssm_connect.sh`: CloudShell 에서 실제 EICE·SSM 접속 시험 (2단계)
 - `eice_lib.sh`, `eice_inventory.sh`, `eice_ssm_agent.sh`, `eice_lock_users.sh`, `eice_remove_key.sh`: EICE 경유 서버 안 일괄 작업 (3단계: 조사, 에이전트 설치, 추가 계정 잠금, starkoff-seoul 공개키 제거)
+- `ssm_attach_role.sh`: SSM 공용 역할 `LegacyVmSsmRole` 생성·연결, 기존 역할 정책 추가 (AWS API 만 사용)
 - `README.md`, `.gitignore`(결과 폴더), `.gitattributes`(sh·py LF 고정), `doc/ssh-access-check.md`, `CLAUDE.md` 문서 목록 1줄
 
 ## 수정되는 AWS 인프라
