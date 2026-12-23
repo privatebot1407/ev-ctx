@@ -28,3 +28,18 @@
 - 사용자: 지금 check_access.py 를 수행해서 나온결과가 지금과 같은거잖아요? EICE 실제 접속 가능 여부를 확인하려면?
 - 클로드: EICE 2단계 시험 스크립트 check_eice_connect.sh 를 kube-infra 같은 폴더에 만들어 둘까요?
 - 사용자: 아 네 제가 CloudShell 에서 각 인스턴스에 EICE 접속가능여부를 테스트가능한 sh 스크립트를 작성해주세요. SSM 도 따로 작성해주세요 [결정]
+- 사용자: check_ssm_connect.sh 에서 sudo 가 안된다고 결과가 나오는데, SSM 으로 들어가서 시도해보면 sudo 가 됩니다. 스크립트 오류일까요?
+- 클로드: 로그에서 명령이 한 줄로 그대로 찍혔는지 확인해 주세요 (셸 미해석 여부)
+- 사용자: WHO=$(id -un) 이 그대로 찍혀있어요. 일단 EICE 접속결과만 먼저 첨부합니다 (check_eice_connect.sh 결과표 첨부: 17대 성공, ds-web01 연결 실패, ev-roamvpn SKIP)
+- 사용자: SSM 결과를 첨부합니다 (check_ssm_connect.sh 수정판 결과표: Online 5대 접속 성공, 나머지 미등록)
+- 사용자: 비상채널 (admin EC2에서 starkoff-seoul 키페어를 통한 ssh 접속, 외부/내부 각각) 체크는 어떻게가능한가요?
+- 사용자: 외부 연결이 안되는지 확인하고싶었는데, SSH 22 가 다 막혀있다면 굳이 안해도 됩니다. 가이드 상 비상 경로랑 다르다는것은 무엇인가요? 가이드에서는 starkoff-seoul 키 자체를 교체하자고 되어있나요?
+- 사용자: 이해했습니다. SSM 이 불가한 인스턴드들이 SSM 이 가능하도록 하려면 어떤 조치가 필요한가요?
+- 사용자: 현재 admin 인스턴스는 새 OS로 교체하는게 좋을까요?
+- 사용자: 인스턴스 생성 시 keypair 없이 생성해도 EICE, SSM 여전히 접속가능하죠?
+- 사용자: t3.micro 는 부족하나요? 사실상 각 서버 EICE, SSM 이 안될때 비상접속경로로만 사용되는데요
+- 사용자: VPC 가 지금 VPC-EV 와 VPC-EV-BETA 가 있는데 VPC 관계없이 모든 EC2 접속가능하게 하려면 VPC 간 터널링을 열어야하나요? VPC 간 터널링은 보안사유로 막아뒀는데요
+- 사용자: 각 서버에 EICE, SSM 이 되도록 처리하는것과 별개로, 이 두개가 안될떄를 대비해서 각 서버와 keypair 된 admin 서버를 두는거잖아요?
+- 사용자: check_eice_connect.sh 에서 수행해야하는 일괄 작업들이 여러개입니다. 아래 스크립트를 추가하는게 어떨까요? 1. SSM 에이전트 확인, 에이전트가 없으면 install 및 snap 2. 기본 루트 유저 (ec2-user 또는 ubuntu)를 제외하고 추가한 유저 삭제 3. starkoff-seoul authorized_key 삭제
+- 사용자: 기존 admin 서버는 각 서버의 EICE, SSM 접속이 확인되면 새로 생성하지않고 새 admin 서버도 생성하지 않고 vm-recovery 키도 생성하지 않을 예정입니다. [결정]
+- 사용자: 네 제안대로 스크립트를 작성해주세요 [결정]
