@@ -15,8 +15,18 @@
 - [x] eice_*.sh 5개(공용 eice_lib.sh 포함)에 줄별 설명 주석 추가 (코드 변경 없음) [세션#2, 2026-12-23]
 - [x] eice_*.sh 문제 수정: 키 제거 때 백업 확인, deb 패키지 주소, 잠금 되돌리기 때 원래 잠긴 비밀번호 유지, 키 로그인 기록이 로그 파일을 안 보던 문제·시작 시점 (가짜 파일 시험만, 실제 서버 시험 전) [세션#2, 2026-12-23]
 - [x] eice_lock_users.sh 백업·키 비우기 실패를 "실패" 로 표시, 백업 실패 시 계정 변경 안 함 (가짜 파일 시험만) [세션#2, 2026-12-23]
-- [ ] CloudShell 에서 eice_inventory.sh 실행 → 에이전트·추가 계정(로그인 계정 현황)·starkoff 키 위치·사용 기록 확인 → lock-plan.tsv 로 eice_lock_users.sh -p 잠금 진행 (2026-12-23 결정: 계정 현황·잠금은 이 두 스크립트로)
-- [ ] eice_lock_users.sh, eice_ssm_agent.sh 실제 서버 1대 시험 (usermod·패키지 설치 미검증)
+- [x] eice_inventory.sh 조사 (사용자 실행, result/inventory-result-20261223-105650.md): 16대 에이전트 3.3.x, 추가 계정·starkoff 키 위치·키 로그인 기록 확인 [세션#1, 2026-12-23]
+- [x] eice_lock_users.sh -y (사용자 실행, result/lock-result-20261223-110819.md): 16대 추가 계정 69개 전부 잠금(nologin·비밀번호 잠금·authorized_keys 비움), 실패 0, ssm-user 제외 [세션#1, 2026-12-23]
+- [x] eice_remove_key.sh -y (사용자 실행, result/rmkey-result-20261223-120938.md): 16대 starkoff-seoul 키 제거(파일 30개), 실패 0 [세션#1, 2026-12-23]
+- [x] 키 제거 후 재확인 (result/eice-result-20261223-121136.md, ssm-result-20261223-121359.md): EICE 16대·SSM 16대 성공 [세션#1, 2026-12-23]
+- [x] 기본 계정에 남은 다른 키(ds-api01·ds-db01 ec2-user 1, ev-backend-server ubuntu 1, ev-nbiot-main01 ec2-user 2) 사용자가 주석 처리 [세션#1, 2026-12-23]
+- [x] result 의 operator 표시(= /root/.ssh/authorized_keys, AL2 operator 홈이 /root) → inventory·rmkey 결과 파일 끝에 ※비고 메모만 남김 (스크립트 수정 안 함) [세션#1, 2026-12-23]
+- [x] Jira EVP-1785 댓글: 결과 폴더 git 주소, 비상 경로를 두지 않은 이유 [세션#1, 2026-12-23]
+- [ ] starkoff 키 접속 기록 확인 (함께, ev-me-main01 `last` 결과 2026-12-23: 172.31.45.155 pty 세션은 9/19 2회·12/15 3회뿐 → 사람 접속. secure 로그 날짜별: 12/8 13, 12/9 59, 12/10 34, 12/11 10, 12/14 2, 12/15 104, 12/16 21, 12/23 1 — 평일에만, 주말 없음 → 사람이 쓰는 도구. sftp 는 1회뿐 → 파일 전송 도구 아님. pty 없는 접속이 대부분 → IDE 원격 접속·DB 도구 SSH 터널·반복 원격 명령 추정. 12/9·12/15 ev-vpn01 OpenVPN 접속자 대조 또는 팀 문의로 사용자 확인, 필요하면 SSM 포트 포워딩으로 전환 안내): 172.31.45.155(ev-vpn01 사설 IP)에서 ec2-user 로 ev-me-main01 243회, ev-tcp-beta2 226회, ev-nbiot-main01 167회, ev-catm-main01 104회, ev-loki-logsearch 10회, ev-web-dev 3회. 사용자 말: EV VPC 에 SSH 자동 작업 없음 → 실제 사람 접속인지 확인 (접속 시각 분포·세션 길이, ev-vpn01 OpenVPN 접속 기록 대조, ev-vpn01 안에 저장된 개인 키·ssh 기록)
+- [ ] 잠근 계정의 크론·프로세스 정상 동작 확인 (함께): kwony1989 크론(ev-me-main01, ev-nbiot-main01, ev-ocpp-main-02), 프로세스 skteam(ds-api01 28, ds-api02 10), aadvarkk, balance, daniel, kwony1989(ev-web-dev)
+- [x] ~~서버에 저장된 개인 키 확인 (가이드 [4-4])~~ → 하지 않기로 결정: 모든 서버에서 키 접속을 제거해 남은 개인 키로는 접속 불가, starkoff-seoul.pem 은 폐기 예정 [결정 2026-12-23]
+- [x] result/ 는 git 에 올리지 않기로 결정 → 스테이징 제거, 폴더 `.gitignore` 에 `result/` 추가, Jira 댓글 링크를 스크립트 폴더로 수정 [세션#1, 2026-12-23]
+- [x] eice_lock_users.sh, eice_ssm_agent.sh 실제 서버 실행 (16대 전체, 실패 0) [세션#1, 2026-12-23]
 - [x] 키 페어 서버 SSM 에이전트 설치·버전 확인: EICE 접속 17대 전부 설치·active, 설치 필요 없음 (agent-result-20261223-051307) [세션#1, 2026-12-23]
 - [x] ~~역할 연결 직후 `eice_ssm_agent.sh -y -R` 로 에이전트 재시작~~ → 역할 연결 후 16대 모두 SSM 접속 성공 [세션#1, 2026-12-23]
 - [x] SSM 에이전트 전체 `-U` 업데이트 (사용자 실행): 16대 모두 3.3.x, 2.3.x 4대 → 3.3.5828.0 [세션#1, 2026-12-23]
@@ -28,20 +38,38 @@
 - [ ] ev-roamvpn(Windows) 처리 방법 논의 (SSM 미등록: 에이전트·443, RDP 터널, 키 제거 방식) — Linux 정리 후 마지막에 [결정 2026-12-23]
 - [x] ~~ds-web01 EICE 연결 실패 원인 확인~~ → 서버 정지, 종료 대상으로 전환 [세션#1, 2026-12-23]
 - [ ] ev-roamvpn(Windows) EICE RDP 터널 별도 확인
-- [ ] admin 서버 폐기 (새 admin·`vm-recovery` 미생성 결정). 조건: 전 서버 EICE·SSM 둘 다 확인. 폐기 전 다른 용도 이전 확인: sk-prod EKS API 443(`eks-cluster-sg-sk-prod-*`), ds-mysql 3306, Zabbix 10050/10051(`ev-zabbix-be`), `/dev/sdb` 데이터
+- [ ] admin 서버 폐기 (새 admin·`vm-recovery` 미생성 결정). 조건 충족: 전 서버 EICE·SSM 확인 (2026-12-23). 폐기 전 확인:
+  - sk-prod EKS API 443: 클러스터 공개 endpoint 켜짐(0.0.0.0/0) → CloudShell kubectl 은 공개 endpoint 사용, admin 규칙 불필요 추정 (같은 규칙에 VPN `ev-vpn` SG 도 있음, 2026-10-22). admin 에 kubeconfig·kubectl 사용 흔적 확인 후 규칙 제거
+  - ds-mysql 3306: SG `ds-mysql`(sg-009a5981a6599d3c3)은 VPC-DS 의 RDS(MySQL) 에 연결, admin 만 허용 → admin 이 DS DB 접속용 점프 호스트. DS 는 운영 중 → 피어링 삭제 전에 DS DB 접속 방법을 VPC-DS 안(ds 서버 EICE·SSM 경유 등)으로 옮김
+  - Zabbix 10050/10051(`ev-zabbix-be`), `/dev/sdb` 데이터
+- [ ] **VPC-EV ↔ VPC-DS 피어링 해제** (pcx-0ae2c6f5c3bf0ef69, `admin-to-DS`). 팀원 보고는 "해제함"이나 aws-diff 2026-12-16 스냅샷에는 active — aws-diff 가 보고보다 오래된 자료일 수 있으므로 먼저 현재 상태 확인 (`aws ec2 describe-vpc-peering-connections --vpc-peering-connection-ids pcx-0ae2c6f5c3bf0ef69`, 라우팅 테이블 172.30.0.0/16·172.31.39.98/32 경로). 남아 있으면 해제 (스냅샷 당시: DS-main 172.31.39.98/32, EV-main(rtb-92ac2cf9)·egress 사설 rtb-0227eb3e919c7a1d0 의 172.30.0.0/16 경로). "해제했다"는 보고와 다름 → 쓰기 권한 계정으로 현재 상태 확인 후 삭제. 사전: admin 경유 DS DB(ds-mysql 3306)·SSH·Zabbix 사용자 확인, DS 운영은 VPC-DS EICE·SSM 로 (DS 는 운영 중)
 - [ ] admin 폐기 후 정리: SG `ds-admin`·`admin-peer`·`ds-mysql`·EKS 클러스터 SG 의 172.31.39.98/32 규칙, VPC-DS 라우팅 /32 경로·피어링(pcx-0ae2c6f5c3bf0ef69) 필요 여부
 - [ ] EICE·SSM 둘 다 안 될 때 복구 절차 문서화 (볼륨 분리 후 복구, EC2 직렬 콘솔 사용 여부)
 - [ ] VPC-EV ↔ VPC-EV-BETA 피어링(pcx-03a1c415d05a859b0) 의도 확인: active, 양쪽 /16 전체 경로, SG 로만 차단(ev-loki-logsearch 55432 만 허용). 불필요하면 경로 축소 또는 피어링 삭제 검토
 - [ ] VPC-EV-BETA, VPC-EV-VOICE EICE 필요 여부 결정 (키 페어 서버 없음, SSM Online)
 - [ ] SSM Online 서버(EKS beta 노드, ev-voice-agent) 역할의 파라미터 읽기 허용 검토
+- [ ] EKS sk-prod·beta 공개 endpoint `publicAccessCidrs 0.0.0.0/0` 축소 검토 (사무실·VPN NAT IP 로 제한 또는 공개 끄고 VPN·CloudShell VPC 환경으로 사설 endpoint 사용)
 - [ ] 점검 대상 제로데이 취약점(CVE) 및 점검 범위 결정 (EKS 노드 포함 여부)
 - [ ] 보안점검 항목 정의 (OS/패키지 버전, 보안그룹 등)
 - [ ] 기록표 서버별 담당자 지정
 - [ ] 정지 서버 6대(ds-bridge, ds-dev, ev-ftp, ev-msk-client, ds-web01, ev-batch-service) 종료(삭제) — 이슈 없으면 종료 결정 (2026-12-23). 종료 전 필요 데이터·EIP·DNS 확인
 - [ ] ds-bridge 22번 0.0.0.0/0 규칙 조치
-- [ ] `test-ec2-keypair`, `starkoff-eks-seoul` 키 페어, `OCPP-server` AMI, `ev-esdev` 시작 템플릿 정리 여부 결정
-- [ ] EICE 전용 SG 생성 및 교체 (VPC-EV `admin`, VPC-DS `ds-admin` 공용 사용 중)
+- [x] `ev-esdev` 시작 템플릿 삭제 (사용자) [세션#1, 2026-12-23]
+- [x] `OCPP-server` AMI 삭제 (사용자) [세션#1, 2026-12-23]
+- [ ] 키 페어 3개 삭제 예정 [결정 2026-12-23]: `starkoff-seoul`(전 서버 authorized_keys 에서 제거 완료), `test-ec2-keypair`, `starkoff-eks-seoul`. 삭제 전 미사용 확인 (CloudShell 명령은 대화 기록, 로컬 readonly CLI 응답 없음): 인스턴스(종료 포함), 시작 템플릿 전체 버전, ASG 시작 구성, EKS 노드그룹 remoteAccess(aws-diff 스냅샷상 모두 null), Elastic Beanstalk·Batch 등. `eks/sk-beta-gen2/env.mk` 의 `KEYPAIR_NAME=starkoff-eks-seoul` 변수 사용처 확인
+- [ ] `starkoff-seoul` 키 페어 삭제 전 ev-roamvpn(Windows) 관리자 비밀번호 교체·보관 (아직 키 페어로 비밀번호를 복호화해야 하는 경우만) (키 페어는 Windows 초기 비밀번호 복호화에만 사용, Parameter Store 암호화와 무관 — SecureString 은 KMS)
+- [ ] aws-diff(수동 스냅샷) 대체로 AWS Config 켜기: 리소스 설정 변경 이력(SG·라우팅 테이블·피어링·인스턴스), 관리형 규칙(restricted-ssh 등)으로 22번 0.0.0.0/0 감시. 비용 확인 후 기록 대상 리소스 유형 한정 검토. VPC Flow Logs(계정 전체 없음) 필요 여부도 함께 결정
+- [ ] 관리자 Windows PC 에서 EICE·SSM 접속 설정 (AWS CLI v2, Session Manager 플러그인, MFA 로그인 방식) 및 관리자 2명 이상 각자 MFA 접속 확인 (가이드 완료 기준)
+- [ ] 22번 SG 재구성 (가이드 6-1, 계획 2026-12-23, aws-diff 12-18 스냅샷 기준 — 작업 전 현재 규칙 저장 [6-1]):
+  - 사전: EICE `PreserveClientIp` 가 false 인지 확인 (true 면 출발지가 사용자 IP 라 SG 참조 규칙이 안 맞음)
+  - VPC-EV EICE SG `admin`(sg-09194bd192d7d99e3, EICE 에만 연결): 인바운드 22 ← 0.0.0.0/0·172.31.0.0/16 제거 (EICE SG 인바운드는 불필요), 아웃바운드는 그대로
+  - `EV-VPN-SSH`(sg-0ce085805492182b9, EV 서버 12대): 22 ← `admin`(EICE SG) 추가 → EICE 1대 시험 → 22 ← 172.31.0.0/16, 3.36.135.196/32 제거
+  - ev-vpn01: `EV-VPN-SSH` 추가 연결 후 `ev-admin`(sg-094b5200942c304a2) 의 22번 규칙 7개(개인 집·사무실 IP, VPC, VPN) 제거. `ev-admin` 은 EV-WEB-LB(ALB)에도 붙어 있으므로 SG 를 떼지 말고 22번 규칙만 제거
+  - VPC-DS: EICE 가 `ds-admin`(ds 서버 3대와 공용) 사용 → 전용 SG `eice-ds` 생성(인바운드 없음, 아웃바운드 22 → 172.30.0.0/16), EICE 에 연결(SG 변경이 안 되면 EICE 재생성) → `ds-admin` 22번을 ← `eice-ds` 하나로 (172.30.0.0/16, 172.31.39.98/32, 220.70.21.247/32 제거)
+  - 정리 대상 SG: `admin-peer`(22 ← admin IP), `ev-ftp`, `ds-bridge-ssh`, `public_to_22`(22 ← 0.0.0.0/0) — 서버 종료·admin 폐기 후 삭제
+  - 끝나면 check_eice_connect.sh·check_ssm_connect.sh 재확인, AWS 밖(VPN 포함)에서 22번 실패 확인
+  - 범위 밖 발견: `ev-msk-allowed` 전체 프로토콜 ← 0.0.0.0/0 (MSK ENI), `ds-admin` Zabbix 10050/10051 ← 172.0.0.0/8 (넓음)
 - [ ] 서버 SG 에 EICE SG 참조 22번 규칙 추가 ([2-3]). VPC 대역 22번 규칙 제거 전에 먼저 진행
 - [ ] ev-roamvpn SG `ev-rdp` 에 EICE SG 출발 3389 허용 (RDP 터널)
-- [ ] 서버별 EICE 접속 시험 → SSM 역할 연결 → 키 사용처 정리 → 키 제거 (비상 키 단계 생략 결정) (가이드 2~5장, 쓰기 권한 계정 필요)
+- [x] 서버별 EICE 접속 시험 → SSM 역할 연결 → 키 제거 (비상 키 단계 생략 결정, 가이드 2~5장) — 키 사용처 확인은 위 접속 기록 항목에서 계속 [세션#1, 2026-12-23]
 - [ ] SSM 미등록 서버 OS 서버 안에서 재확인 (기록표 OS 는 AMI 기준 추정)

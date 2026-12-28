@@ -57,3 +57,8 @@
 - 클로드: ssm-user 를 잠금 후보·잠금 대상에서 빼도록 eice_lib.sh, eice_lock_users.sh 와 문서를 고칠까요?
 - 사용자: 네, ssm-user 제외하도록 수정해주시고 기본값으로 잠그도록 lock-plan.tsv 맨앞 # 을 빼주세요. [결정]
 - 사용자: ctx kube-infra 커밋하고 푸시해주세요
+- 사용자: 몇가지 업무가 완료됐습니다. kube-infra/devops/2026-12-22_EICE_SSM_keypair_check/result 내 폴더 결과물들을 확인해주시고 남은 업무를 다시 파악해주세요.
+- 사용자: 결과를 todo 에 반영, operator 표시문제는 result 파일 맨 밑 ※비고 메모만. 172.31.45.155 접속이 실제 사용자 접속인지 확인 방법? 남은 키 모두 주석처리함. result/*.md 이력 보관 보안 문제? check_access.py 는 사용자가 제거. 백업 삭제는 handoff 로, Jira 에 결과 폴더 git 주소·비상 경로 미구축 이유 댓글. EICE 전용 SG·OCPP-server AMI·starkoff-seoul 용도·키 페어 미사용 확인·admin EKS API·ds-mysql 용도 질문 [결정]
+- 사용자: ev-me-main01 접속이력(last) 첨부. result 폴더 git 스테이징 제거. 개인키 조사 불필요(키 접속 제거, pem 폐기 예정). EICE SG 22번 허용이 왜 필요? OCPP-server AMI 제거됨, 나머지 키페어 2개 불필요 확인 요청. 공개 endpoint 보안 우려? admin 규칙 의미? DS 는 운영 중이며 EV-VPC 피어링 해제로 보고됨, 남은 부분 있으면 해제해야 함 [결정]
+- 사용자: ev-me-main01 secure 로그 날짜별·sftp 결과 첨부. 6-1 SG 현재 상태와 구성 방법? 키페어 세개 다 삭제예정 [결정]. 공개 endpoint 보안 우려 Jira 댓글, DS 피어링 해제 Todo (aws-diff 가 팀원 보고보다 옛날자료일 수 있음)
+- 사용자: ctx kube-infra 커밋하고 푸시해주세요. 이후 남은 todo 진행 방법: 1. VPC-EV 피어링해제 2. aws_diff 대체 AWS 서비스 켜는 방법 (todo 에 없으면 넣기) 3. 윈도우PC EICE and/or SSM 접속 설정방법
