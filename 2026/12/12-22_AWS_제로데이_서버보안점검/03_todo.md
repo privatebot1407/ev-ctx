@@ -35,6 +35,12 @@
 - [x] ssm_attach_role.sh 실행 + check_ssm_connect.sh: running 키 페어 Linux 16대 SSM 접속·sudo 성공, ev-roamvpn 은 역할만 연결·미등록 [세션#1, 2026-12-23]
 - [x] ssm-user 잠금 제외, lock-plan.tsv 기본값 잠금(# 없음)으로 변경 (bash -n 만 확인) [세션#1, 2026-12-23]
 - [x] ~~ev-batch-service 기존 역할에 ssm_attach_role.sh -y -E~~ → 서버 정지, 종료 대상으로 전환 [세션#1, 2026-12-23]
+- [x] ev-roamvpn SSM Online: 원인은 IMDS(169.254.169.254) 경로 없음(NexG SSL VPN 설치 PC, EC2Launch 경로 누락). `New-NetRoute 169.254.169.254/32 → ifIndex 9(ENA) 172.31.32.1` 추가 후 에이전트 재시작 → Online (사용자 실행). 기관 VPN 통신 영향 여부 계속 지켜봄. 되돌리기: `Remove-NetRoute -DestinationPrefix 169.254.169.254/32` [세션#1, 2026-12-29]
+- [ ] ev-roamvpn RDP 를 IAM 로그인 사용자만 가능하게 [결정 2026-12-29: VPN 프로그램이 UI 필요 → RDP 필수, VPN 만으로 RDP 되는 것 차단]
+  - [x] Fleet Manager 원격 데스크톱 시간 초과 해결: 원인 SSM 에이전트 2.3.842.0 (3.0.222 이상 필요) → 3.3.6133.0 확인, SSM·Fleet Manager 접속 성공 (사용자, 2026-12-30). 사전 AMI 백업 `ev-roamvpn-20261229`(ami-0d17ad0c4e80c6f4b, 80GB) available
+  - 예비: EICE RDP 터널 — SG `ev-rdp` 에 3389 ← EICE SG(`admin`) 추가, 내 PC 에서 `aws ec2-instance-connect open-tunnel --remote-port 3389`
+  - 둘 중 하나 확인 후 SG `ev-rdp` 의 3389 ← 172.31.45.155/32(VPN 사용자) 규칙 제거 → kube-infra `doc/vpn.md` 수정
+  - Windows 비밀번호 교체·보관 (VPN 사용자들이 알고 있을 수 있음). 교체 전 Administrator 로 도는 서비스 확인
 - [ ] ev-roamvpn(Windows) 처리 방법 논의 (SSM 미등록: 에이전트·443, RDP 터널, 키 제거 방식) — Linux 정리 후 마지막에 [결정 2026-12-23]
 - [x] ~~ds-web01 EICE 연결 실패 원인 확인~~ → 서버 정지, 종료 대상으로 전환 [세션#1, 2026-12-23]
 - [ ] ev-roamvpn(Windows) EICE RDP 터널 별도 확인
@@ -51,7 +57,7 @@
 - [ ] EKS sk-prod·beta 공개 endpoint `publicAccessCidrs 0.0.0.0/0` 축소 검토 (사무실·VPN NAT IP 로 제한 또는 공개 끄고 VPN·CloudShell VPC 환경으로 사설 endpoint 사용)
 - [ ] 점검 대상 제로데이 취약점(CVE) 및 점검 범위 결정 (EKS 노드 포함 여부)
 - [ ] 보안점검 항목 정의 (OS/패키지 버전, 보안그룹 등)
-- [ ] 기록표 서버별 담당자 지정
+- [x] ~~기록표 서버별 담당자 지정~~ → 담당 열 제거, 기록표 비상 열 제거·starkoff-seoul 키 제거 열 체크 [세션#1, 2026-12-30]
 - [ ] 정지 서버 6대(ds-bridge, ds-dev, ev-ftp, ev-msk-client, ds-web01, ev-batch-service) 종료(삭제) — 이슈 없으면 종료 결정 (2026-12-23). 종료 전 필요 데이터·EIP·DNS 확인
 - [ ] ds-bridge 22번 0.0.0.0/0 규칙 조치
 - [x] `ev-esdev` 시작 템플릿 삭제 (사용자) [세션#1, 2026-12-23]
@@ -66,10 +72,17 @@
   - `EV-VPN-SSH`(sg-0ce085805492182b9, EV 서버 12대): 22 ← `admin`(EICE SG) 추가 → EICE 1대 시험 → 22 ← 172.31.0.0/16, 3.36.135.196/32 제거
   - ev-vpn01: `EV-VPN-SSH` 추가 연결 후 `ev-admin`(sg-094b5200942c304a2) 의 22번 규칙 7개(개인 집·사무실 IP, VPC, VPN) 제거. `ev-admin` 은 EV-WEB-LB(ALB)에도 붙어 있으므로 SG 를 떼지 말고 22번 규칙만 제거
   - VPC-DS: EICE 가 `ds-admin`(ds 서버 3대와 공용) 사용 → 전용 SG `eice-ds` 생성(인바운드 없음, 아웃바운드 22 → 172.30.0.0/16), EICE 에 연결(SG 변경이 안 되면 EICE 재생성) → `ds-admin` 22번을 ← `eice-ds` 하나로 (172.30.0.0/16, 172.31.39.98/32, 220.70.21.247/32 제거)
-  - 정리 대상 SG: `admin-peer`(22 ← admin IP), `ev-ftp`, `ds-bridge-ssh`, `public_to_22`(22 ← 0.0.0.0/0) — 서버 종료·admin 폐기 후 삭제
+  - 정리 대상 SG: `ev-ftp`, `ds-bridge-ssh` — 서버 종료 후 삭제. `admin-peer`·`public_to_22` 는 미사용이라 SG 1단계에서 삭제
   - 끝나면 check_eice_connect.sh·check_ssm_connect.sh 재확인, AWS 밖(VPN 포함)에서 22번 실패 확인
   - 범위 밖 발견: `ev-msk-allowed` 전체 프로토콜 ← 0.0.0.0/0 (MSK ENI), `ds-admin` Zabbix 10050/10051 ← 172.0.0.0/8 (넓음)
 - [ ] 서버 SG 에 EICE SG 참조 22번 규칙 추가 ([2-3]). VPC 대역 22번 규칙 제거 전에 먼저 진행
 - [ ] ev-roamvpn SG `ev-rdp` 에 EICE SG 출발 3389 허용 (RDP 터널)
 - [x] 서버별 EICE 접속 시험 → SSM 역할 연결 → 키 제거 (비상 키 단계 생략 결정, 가이드 2~5장) — 키 사용처 확인은 위 접속 기록 항목에서 계속 [세션#1, 2026-12-23]
 - [ ] SSM 미등록 서버 OS 서버 안에서 재확인 (기록표 OS 는 AMI 기준 추정)
+- [x] SG 전체 조사 (80개, 분류 A~C: 02_spec "보안 그룹(SG) 정리") [세션#1, 2026-12-30]
+- [x] SG 1단계 삭제 스크립트 `sg_cleanup.sh` + `sg-cleanup-step1.tsv`(미사용 18개), kube-infra `doc/security-group.md` (bash -n 만 확인) [세션#1, 2026-12-30]
+- [ ] SG 1단계 실행 (CloudShell): 시험 모드 결과 확인 → `-y` → 결과 반영
+- [ ] SG 2단계: 22·3389 EICE SG 참조 전환(위 22번 SG 재구성 항목), 구 admin IP 규칙 제거, `ds-admin` Zabbix 172.0.0.0/8 → 172.30.0.0/16
+- [ ] SG 3단계 (용도 팀 확인 후): `device-api` 6666·tcp/17, `ds-webdav`(ds-db01 80/443), `ev-alpha-loki` 30000-39999 등, 테스트 포트(`ocpp-test`·`ds-test-websocket` 9999, `ev-temp-nginx-s3`, `ev-me-dev`), ALB 우회 직접 노출(`elb01`·`ev-web-tomcat`·`ds-grafana-fe`·`ds-dashboard-fe`), `ev-lgcentrex-callbackport` Centrex IP 축소, 공개 RDS `dbms` EV-VPN-2·`dbms-google-datastudio`·`google-datastream` 사용 여부, `ev-msk-allowed` 축소
+- [ ] SG 4단계: 정지 서버 종료 후 `ds-bridge-ssh`·`ev-ftp`·`influx-fe`·MSK VPC `ev-vpn` 삭제, 미연결 EIP 반납
+- [ ] SG 생성·변경 관리: ① EventBridge + SNS 알림(SG 변경 이벤트) ② AWS Config 규칙(aws-diff 대체 항목과 함께) ③ 22·3389 공개 규칙 자동 제거 ④ SG 변경 권한 MFA 관리자로 한정 ⑤ 운영 규칙(태그·0.0.0.0/0 은 LB SG 만) — 순서·범위 결정

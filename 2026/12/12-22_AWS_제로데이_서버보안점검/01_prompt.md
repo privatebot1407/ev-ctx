@@ -62,3 +62,10 @@
 - 사용자: ev-me-main01 접속이력(last) 첨부. result 폴더 git 스테이징 제거. 개인키 조사 불필요(키 접속 제거, pem 폐기 예정). EICE SG 22번 허용이 왜 필요? OCPP-server AMI 제거됨, 나머지 키페어 2개 불필요 확인 요청. 공개 endpoint 보안 우려? admin 규칙 의미? DS 는 운영 중이며 EV-VPC 피어링 해제로 보고됨, 남은 부분 있으면 해제해야 함 [결정]
 - 사용자: ev-me-main01 secure 로그 날짜별·sftp 결과 첨부. 6-1 SG 현재 상태와 구성 방법? 키페어 세개 다 삭제예정 [결정]. 공개 endpoint 보안 우려 Jira 댓글, DS 피어링 해제 Todo (aws-diff 가 팀원 보고보다 옛날자료일 수 있음)
 - 사용자: ctx kube-infra 커밋하고 푸시해주세요. 이후 남은 todo 진행 방법: 1. VPC-EV 피어링해제 2. aws_diff 대체 AWS 서비스 켜는 방법 (todo 에 없으면 넣기) 3. 윈도우PC EICE and/or SSM 접속 설정방법
+- 사용자: ev-roamvpn Invoke-RestMethod 실패 → IMDS 경로 없음 확인, 기관 VPN 영향 확인 후 NewRoute·재시작 → SSM Online, Fleet 접속 실패. IAM 콘솔 사용자가 비밀번호 없이 윈도우 로그인하려면?
+- 사용자: Fleet Manager 시간 초과, 서버 RDP 점검 결과 정상, SSM 셸 접속 성공. VPN 프로그램이 UI 필요해서 RDP 필수, VPN 만 있으면 누구든 윈도우 비밀번호로 접속되는 것을 막고 IAM 로그인 사용자만 RDP 가능하게 [결정]
+- 사용자: 내부 프로그램이 중요해서 AMI 백업 후 진행. AMI 백업이 계속 pending 인데 상태 확인 방법? (ami-0d17ad0c4e80c6f4b)
+- 사용자: 상태 재확인 요청. aws readonly cli 는 MFA 가 필요해서 안 되는 것 → 앞으로 CLI 실패 시 MFA 확인 안내 [결정]
+- 사용자: SSM, Fleet 접속 성공. SG 를 모두 조사해서 불필요하거나 보안에 문제가 되는 SG 를 삭제하는 작업 진행, SG 현황 먼저 조사
+- 사용자: 1단계 삭제 스크립트 만들고 ctx 에 반영 [결정]. SG 는 관리자 누구든 생성 가능 → 실수·악의로 위험한 SG 가 생기는 것을 어떻게 관리?
+- 사용자: 02_spec 에 SG 생성 보안정책 표 추가, 전환 기록표 비상 열 제거(admin 안 쓰기로 함)·"키 제거" 열 모두 체크(starkoff-seoul 키 제거라고 제목 명시)·담당 열 제거, ctx·kube-infra 커밋 [결정]
