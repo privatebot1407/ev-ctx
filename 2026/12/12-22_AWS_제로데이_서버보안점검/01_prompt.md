@@ -81,3 +81,5 @@
 - 사용자: 권고안대로 Security Hub 와 Config 모두 켜짐. spec 정리 후 커밋 푸시
 - 사용자: .claude/rules/01-writing-shell-script.md 기준으로 sg_cleanup.sh 가독성 개선 재작성 (실행 전 사고 방지 검토 목적)
 - 사용자: 스크립트는 자체 리뷰 후 최종본만 (.claude/rules/01-writing-shell-script.md 자체검수 절차 추가), ctx·kube-infra 커밋 푸시
+- 사용자: dry run 결과 공유 (15개 삭제 대상, ev-web01 캐시 SG 2개 이름 불일치)
+- 사용자: 모든 SG 를 검사하도록 바꾸면? → -a 후보 찾기 모드(후보 TSV 생성, -y 불가) 추가 후 커밋 푸시
