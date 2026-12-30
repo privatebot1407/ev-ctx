@@ -81,7 +81,8 @@
 - [ ] SSM 미등록 서버 OS 서버 안에서 재확인 (기록표 OS 는 AMI 기준 추정)
 - [x] SG 전체 조사 (80개, 분류 A~C: 02_spec "보안 그룹(SG) 정리") [세션#1, 2026-12-30]
 - [x] SG 1단계 삭제 스크립트 `sg_cleanup.sh` + `sg-cleanup-step1.tsv`(미사용 18개), kube-infra `doc/security-group.md` (bash -n 만 확인) [세션#1, 2026-12-30]
-- [ ] SG 1단계 실행 (CloudShell): 시험 모드 결과 확인 → `-y` → 결과 반영
+- [x] SG 1단계 실행: 미사용 SG 16개 삭제 (사용자, CloudShell, 목록 = `-a` 후보 16개). `sg-cleanup-step1.tsv` 는 저장소에서 지움. 되돌리기용 `sg-result-<시각>/`(backup·rollback.sh)은 CloudShell 에 당분간 보관 [세션#1, 2026-12-30]
+- [ ] 1단계에서 남은 SG 2개: `sg-06e84da1615116bfe`·`sg-051b7c87daa3a81d4` — 참조하는 캐시 쪽 짝 SG `sg-0cd642532f7298851`·`sg-0901cbd8e59e496d8` 의 사용처(ENI·ElastiCache) 확인 후 안 쓰면 넷 함께 정리
 - [ ] SG 2단계: 22·3389 EICE SG 참조 전환(위 22번 SG 재구성 항목), 구 admin IP 규칙 제거, `ds-admin` Zabbix 172.0.0.0/8 → 172.30.0.0/16
 - [ ] SG 3단계 (용도 팀 확인 후): `device-api` 6666·tcp/17, `ds-webdav`(ds-db01 80/443), `ev-alpha-loki` 30000-39999 등, 테스트 포트(`ocpp-test`·`ds-test-websocket` 9999, `ev-temp-nginx-s3`, `ev-me-dev`), ALB 우회 직접 노출(`elb01`·`ev-web-tomcat`·`ds-grafana-fe`·`ds-dashboard-fe`), `ev-lgcentrex-callbackport` Centrex IP 축소, 공개 RDS `dbms` EV-VPN-2·`dbms-google-datastudio`·`google-datastream` 사용 여부, `ev-msk-allowed` 축소
 - [ ] SG 4단계: 정지 서버 종료 후 `ds-bridge-ssh`·`ev-ftp`·`influx-fe`·MSK VPC `ev-vpn` 삭제, 미연결 EIP 반납
