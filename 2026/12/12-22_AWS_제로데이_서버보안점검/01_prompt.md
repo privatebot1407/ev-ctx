@@ -69,3 +69,13 @@
 - 사용자: SSM, Fleet 접속 성공. SG 를 모두 조사해서 불필요하거나 보안에 문제가 되는 SG 를 삭제하는 작업 진행, SG 현황 먼저 조사
 - 사용자: 1단계 삭제 스크립트 만들고 ctx 에 반영 [결정]. SG 는 관리자 누구든 생성 가능 → 실수·악의로 위험한 SG 가 생기는 것을 어떻게 관리?
 - 사용자: 02_spec 에 SG 생성 보안정책 표 추가, 전환 기록표 비상 열 제거(admin 안 쓰기로 함)·"키 제거" 열 모두 체크(starkoff-seoul 키 제거라고 제목 명시)·담당 열 제거, ctx·kube-infra 커밋 [결정]
+- 사용자: 현재 시스템에서 권장되는 AWS Config 와 Security Hub 설정도 02_spec.md 맨 아래에 추가
+- 사용자: Config 켜는 중 질문 — 리전 설정 위치, All resources 전부 기록 필요?, 기록 리소스 중간 변경·CloudShell 로 가능?, All resources + 연속 기본 + 일1회/제외 재정의가 좋은지, S3 보존기간 선택란 없음, S3 접두사 의미, SNS 스트리밍 설정 의미
+- 사용자: Config 설정 Step2 Rules 선택란에서 무엇을 선택?
+- 사용자: Config 켬. Security Hub 설정은? 1. Capabilities plan 2. Regions 는 All regions?
+- 사용자: Security Hub 와 Security Hub CSPM 차이? Home Region 을 둘지 결정하라고 함
+- 사용자: Essentials plan 의 Network reachability scanning 선택 여부?
+- 사용자: 홈 리전은 Cross-Region aggregation 이라 켜면 다른 리전을 반드시 선택해야 함
+- 사용자: Security Hub 다음 단계(Customize Essentials plan, vulnerability management, threat detection, Review) 권장 설정을 문서에서 찾아달라
+- 사용자: GuardDuty 는 사용자가 켬. 신규 Security Hub Threat detection vs GuardDuty 차이·비용 비교?
+- 사용자: 권고안대로 Security Hub 와 Config 모두 켜짐. spec 정리 후 커밋 푸시

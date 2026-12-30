@@ -264,5 +264,92 @@
 1. `bash -n` 통과. 로컬에 jq 가 없어 시험 실행 못 함 → CloudShell 시험 모드 결과로 확인 예정
 2. 분류 근거: readonly CLI 로 SG·ENI·RDS·ElastiCache·Lambda·시작 템플릿·MSK·ELB·EIP 조회 (2026-12-30)
 
+## AWS Config·Security Hub 권장 설정
+### 구현내역
+1. 현황 (2026-12-30 readonly 조회): Organizations 없음(단일 계정 641525751754), 리소스 대부분 ap-northeast-2, AWS Config 기록기 없음, Security Hub CSPM 미구독, GuardDuty 미확인, CloudTrail 관리 이벤트 추적 `management-events`(멀티 리전, S3) 켜짐
+2. **2026-12-30 적용 완료 (사용자, 아래 권장안대로):**
+   - AWS Config: 서울, 모든 리소스 유형 + 연속 기록, 전용 S3 버킷, SNS 스트리밍 끔, 규칙 `restricted-ssh` 1개
+   - Security Hub: Essentials, 서울만, 홈 리전 없음, Network reachability scanning 켬, Inspector(EC2·ECR 등), Threat detection 미선택(GuardDuty 는 2026-12-22 부터 GuardDuty 직접 과금으로 켜져 있음)
+   - 남은 확인: Config 유형별 재정의(ENI·Volume 일 1회, ResourceCompliance 제외)·보존 730일·S3 수명 주기, Security Hub CSPM FSBP 활성·CIS 1.2 끄기, 첫 결과(수 시간~하루) 확인, 30일 뒤 비용
+3. 권장 순서: ① Config 기록 켜기 → ② Config 규칙 → ③ 22·3389 자동 조치 → ④ Security Hub(FSBP) → ⑤ 알림 → ⑥ 30일 뒤 비용·노이즈 보고 조정. 모두 쓰기 권한 계정 작업 (readonly 범위 밖)
+
+#### AWS Config 기록 설정 (aws-diff 대체)
+
+| 항목 | 권장값 | 이유 |
+| --- | --- | --- |
+| 리전 | ap-northeast-2 만 | 리소스가 서울에 있음. 다른 리전은 리소스 생기면 추가 |
+| 전역 리소스(IAM) | ap-northeast-2 에서만 기록 | 여러 리전에서 켜면 IAM 이 중복 기록·과금 |
+| 기록 범위 | **모든 리소스 유형(All resource types) + 유형별 재정의** (2026-12-30 수정) | 과금은 유형 수가 아니라 기록된 변경(구성 항목) 수 기준 — 리소스가 없는 유형은 비용 0. 새 종류 리소스도 빠짐없이 기록되고 Security Hub 제어가 "데이터 없음"이 되지 않음 |
+| 기본 빈도 | 연속(Continuous) | SG·IAM·라우팅·피어링·공개 여부 변경을 바로 기록 |
+| 일 1회(Daily) 재정의 | `AWS::EC2::NetworkInterface`, `AWS::EC2::Volume` | EKS 파드 IP·노드 교체로 가장 자주 바뀜. 빼지 않고 하루 1번만 기록해 SG 연결 이력은 남김 |
+| 제외 재정의 | `AWS::Config::ResourceCompliance` | 규칙 평가 결과 변화를 구성 항목으로 기록해 비용을 키움. 준수 현황은 규칙 화면·Security Hub 에서 그대로 보임 (준수 이력 타임라인만 없음) |
+| 저장 | 전용 S3 버킷(퍼블릭 차단, 버전 관리), 접두사 불필요 | 기존 CloudTrail 버킷과 같이 쓸 때만 접두사로 구분 |
+| 보존 | Config 데이터 보존 기간 2년(`put-retention-configuration --retention-period-in-days 730`, 콘솔 설정 > 데이터 보존 기간) + S3 수명 주기 규칙(730일 후 삭제 또는 Glacier) | 설정 화면에 없음: Config 내부 이력과 S3 파일 보존은 각각 따로 설정 |
+| 알림 | SNS 스트리밍 끔. 규칙 위반만 EventBridge → SNS (아래 ⑤) | SNS 스트리밍은 모든 구성 변경·스냅샷 전달마다 알림이 가서 너무 많음 |
+
+#### AWS Config 규칙 (관리형)
+
+| 규칙 | 파라미터·대상 | 현재 걸릴 것 |
+| --- | --- | --- |
+| `restricted-ssh` | 22 ← 0.0.0.0/0 | EICE SG `admin`, `ds-bridge-ssh`, `public_to_22` (SG 1·2단계 후 0) |
+| `restricted-common-ports` | blockedPort: 20, 21, 3389, 3306, 5432, 6379, 6666, 8086, 9200 | `ElistiCache`, `device-api` 6666, `influx-fe` 8086 등 |
+| `vpc-sg-open-only-to-authorized-ports` | authorizedTcpPorts: 80, 443 + 충전기 장비 포트(7779, 8779 등 실제 필요분), UDP 는 OpenVPN 1194·음성 RTP | 테스트 포트·ALB 우회 포트. 예외 목록이 곧 "인터넷 공개 허용 포트 목록" 문서가 됨 |
+| `ec2-security-group-attached-to-eni-periodic` | 일 1회 | 쓰지 않는 SG (1단계 후 재발 감시) |
+| `vpc-default-security-group-closed` | - | VPC-EV·DS default SG 는 RDS·ALB·MSK 가 사용 중 → 바로 고치지 말고 위반으로만 관리 |
+| `rds-instance-public-access-check` | - | ev-api01, ev-boot01, ev-api-readonly, ev-api-readonly-google |
+| `eks-endpoint-no-public-access` | - | sk-prod, sk-beta-gen2 (공개 endpoint 축소 과제) |
+| `ec2-imdsv2-check` | - | IMDSv2 미강제 서버 (IMDSv2 과제) |
+| `ec2-instance-managed-by-systems-manager` | - | SSM 미등록 서버 (EKS sk-prod 노드 등) |
+| `iam-user-mfa-enabled`, `root-account-mfa-enabled`, `iam-root-access-key-check`, `access-keys-rotated`(90일) | - | 관리자 MFA 과제 확인용 |
+| `cloudtrail-enabled`, `s3-account-level-public-access-blocks-periodic`, `eip-attached` | - | 미연결 EIP 1개 |
+
+- **2026-12-30 결정 방향: Security Hub 를 켜므로 Config 설정 2단계(Rules)에서는 `restricted-ssh` 하나만 선택.** Security Hub FSBP 가 같은 내용을 자체 Config 규칙(`securityhub-*`)으로 평가하므로 위 표를 Config 에도 직접 만들면 평가가 두 번 돌고(과금·중복 결과) 관리할 곳이 둘이 됨. 대응: `restricted-common-ports`→EC2.19(22·3389·3306·5432 등 고위험 포트), `vpc-sg-open-only-to-authorized-ports`→EC2.18(허가 포트 파라미터 Security Hub 에서 지정), 미사용 SG→EC2.22, default SG→EC2.2, 공개 RDS→RDS.2, EKS 공개 endpoint→EKS.1, IMDSv2→EC2.8, SSM 관리→SSM.1, MFA→IAM.6·IAM.19, CloudTrail→CloudTrail.1, S3 공개 차단→S3.1, 미연결 EIP→EC2.12. `restricted-ssh` 만 직접 두는 이유는 자동 조치 연결 때문 (Security Hub 가 만든 서비스 연결 규칙에는 자동 조치를 붙일 수 없음). Security Hub 를 켜지 않기로 하면 위 표 전체를 Config 규칙으로 추가
+- 자동 조치는 `restricted-ssh` 에만 연결: SSM Automation `AWS-DisablePublicAccessForSecurityGroup` (22·3389 의 0.0.0.0/0·::/0 규칙 제거, Automation 용 IAM 역할 필요). SG 2단계(EICE SG `admin` 22 ← 0.0.0.0/0 제거) 끝난 뒤 자동으로 켬. 다른 규칙은 ALB·장비 포트 등 정상 공개가 섞여 있어 알림 후 사람이 판단
+- 적합성 팩(Operational Best Practices 등)은 규칙 수가 많아 평가 비용·노이즈가 큼 → Security Hub 로 대신
+
+#### Security Hub CSPM
+
+| 항목 | 권장값 | 이유 |
+| --- | --- | --- |
+| 요금제(Capabilities plan) | Essentials (기본). Threat Analytics(GuardDuty 기반 위협 탐지) 추가는 무료 체험 기간에 켜서 비용·결과 보고 결정 | Essentials 가 추가 기능의 전제. 제로데이 점검 취지상 침해 징후 탐지(GuardDuty)도 가치가 큼 |
+| 리전 | ap-northeast-2 만 (All regions 아님) | Config 를 서울에만 켰으므로 다른 리전은 평가할 데이터 없이 비용만 듦. 안 쓰는 리전에 몰래 만든 리소스(채굴 등) 감시는 별도 과제 (GuardDuty 전 리전 또는 리전 비활성화) |
+| 홈 리전(리전 간 집계) | 켜지 않음 (2026-12-30 수정) | 콘솔에서 홈 리전을 켜면 연결 리전을 반드시 하나 이상 골라야 함 → 서울만 쓰므로 불필요. 다른 리전을 켜게 되면 그때 서울을 홈 리전으로 만들면 됨 (나중에 만들어도 됨, 집계 무료) |
+| Network Scanning (네트워크 도달성 스캔) | 켬 | Essentials 포함·추가 비용 없음(2026-07 출시). 인터넷에서 실제로 포트에 접속해 보고(약 12시간마다) "설정상 열림"이 아니라 "실제로 닿음"을 확인 → SG 3단계(0.0.0.0/0 포트 정리) 근거. 실제 접속 시도라 앱 로그(장비 포트 7779 등)에 짧은 연결 기록이 남을 수 있음 |
+| 표준 | AWS Foundational Security Best Practices(FSBP) v1.0.0 만 | 계정 전반 기본 점검. CIS·NIST·PCI 는 요구가 생기면 추가 |
+| 통합 제어 결과 | 켬 (기본) | 표준이 여러 개여도 결과 1건 |
+| 먼저 볼 제어 | EC2.2(default SG), EC2.18(허가 포트만 공개), EC2.19(고위험 포트 무제한), EC2.21(NACL 22·3389), EC2.22(미사용 SG), EC2.8(IMDSv2), EC2.9(공인 IP), SSM.1(SSM 관리), RDS.2(공개 RDS), EKS.1(공개 endpoint), IAM.6·IAM.19(MFA), CloudTrail.1, S3.1·S3.8 | 이번 점검 과제와 1:1 대응 |
+| 끌 제어 | 사용하지 않는 서비스 제어, 의도된 공개(ALB 80/443 등)는 제어를 끄지 말고 결과를 "억제(Suppressed)" + 사유 | 노이즈를 줄이되 예외 근거를 남김 |
+| Config 기록 범위 | 위 기록 유형으로 시작 → 결과가 "데이터 없음"인 제어가 있으면 해당 유형 추가 | 지정 유형만 기록하면 일부 제어는 평가 불가 |
+| 비용 확인 | 30일 무료 체험 동안 Security Hub·Config "사용량"에서 월 예상 비용 확인 후 유지 결정 | 검사 횟수·기록 항목 수 과금 |
+
+#### Security Hub 켜기 마법사 단계별 권장 (2026-12-30)
+- 사전 조회: running EC2 27대, ECR 리포지토리 49개(현재 기본 스캔), Lambda 0, IAM 역할 56·사용자 12, Inspector 꺼짐, **GuardDuty 는 2026-12-22 부터 켜져 있음**(GuardDuty 자체 과금, 6시간 주기)
+- 1단계 기능 선택: Essentials plan (Posture management·Vulnerability management 포함·고정). Threat detection 은 이미 켠 GuardDuty 를 Security Hub 과금(threat analytics)으로 옮기는 선택 → 기존 GuardDuty 무료 체험(2026-12-22~약 2027-01-21) 끝날 때 비용 보고 결정. 리전: 특정 리전(서울)
+- 2단계: 홈 리전 없음
+- 3단계 Customize Essentials plan: Network reachability scanning 켬 (위 표)
+- 4단계 Configure vulnerability management (Amazon Inspector, Essentials 가격에 포함):
+  - EC2 스캔 켬, 스캔 방식 하이브리드(SSM 등록 서버는 에이전트 방식, 나머지(sk-prod 노드 등)는 에이전트 없는 EBS 스냅샷 방식)
+  - ECR 향상된 스캔 켬, 재스캔 기간은 짧게(push 30일 등) — 이미지 1개 = 1/18 단위 과금이라 오래된 이미지까지 평생 스캔하지 않음. 필요하면 사용 중 리포지토리만 포함 필터
+  - Lambda 표준 스캔: 함수 0개라 켜도 비용 없음. Lambda 코드 스캔·AMI 스캔은 별도 과금 추가 기능 → 끔
+- 5단계 Configure threat detection (1단계에서 선택했을 때만): 현재 GuardDuty 설정 유지 — 기본(CloudTrail·VPC 흐름·DNS), S3 데이터 이벤트, EKS 감사 로그, EBS 악성코드 검사, RDS 로그인, Lambda 네트워크 켬 / 런타임 모니터링(EKS·EC2 에이전트 필요, vCPU 과금)·AI Protection 끔
+- 6단계 검토: 리전 서울만, 홈 리전 없음, Essentials·Network scanning 확인 후 활성화. 켠 뒤 Security Hub CSPM > 보안 표준에서 FSBP 활성 확인. 같이 켜지는 CIS 1.2.0(구버전)은 결과 중복이라 끄기 권장 (Essentials 는 리소스 단위 과금이라 검사 수와 비용은 무관)
+- 비용: Essentials 는 리소스 단위 과금(EC2 1, ECR 이미지 1/18, IAM 역할·사용자 1/125), 30일 무료 체험(계정·리전별) → 사용량 화면에서 월 예상 비용 확인
+- GuardDuty 는 사용자가 2026-12-22 켬. Security Hub Threat detection(threat analytics) 과 비교 (2026-12-30):
+  - 탐지 엔진은 같은 GuardDuty. 차이는 과금 경로 — threat analytics 는 Essentials 가 있어야 하고 CloudTrail·로그 분석 비용을 Security Hub 로 청구, 거기 포함되지 않는 GuardDuty 기능(악성코드 검사·RDS 등)은 계속 GuardDuty 청구. threat analytics 는 Essentials 30일 무료 체험 대상 아님
+  - 현재 GuardDuty 예상 비용 (`get-usage-statistics`, 켠 뒤 약 8일): CloudTrail $18.46, VPC 흐름 $13.96, EKS 감사 로그 $12.15, RDS 로그인 $6.79, DNS $0.92, S3 $0.10 = 약 $52 → **월 약 $200 추정**. 무료 체험 남은 기간 23일(2027-01-22 경 종료)
+  - 결정 방법: 무료 체험 끝나기 전 GuardDuty 콘솔 사용량(월 예상)과 같은 사용량(CloudTrail 이벤트 수, 로그 GB)을 Security Hub 요금(threat analytics)으로 계산해 비교. 공개 단가는 블로그마다 달라 공식 요금 페이지·AWS 요금 계산기로 확인
+  - 비용 줄이기 후보: EKS 감사 로그(월 약 $45, EKS 침해 탐지 핵심이라 유지 권장), RDS 로그인(월 약 $25, 공개 RDS 4대가 있어 유지 권장). CloudTrail·VPC 흐름·DNS 는 기본 기능이라 끌 수 없음
+- GuardDuty 현재 탐지 8건 (2026-12-30, 모두 Low `Recon:EC2/PortProbeUnprotectedPort` — 인터넷 전체에 연 포트를 외부가 두드림): ev-ocpp-main-02 9999(Cryptomining-Related 로 분류) 420회, ev-nbiot-main01 8779 206회, ds-db01 3000 149회, ev-voice-agent 7881 13회, ev-backend-server 24572 7회, ds-api01 18898 5회, ev-catm-boot01 8779 3회, ev-me-main01 8780 1회 → SG 3단계 근거 (9999·3000 은 테스트·Grafana 직접 노출)
+
+#### 알림 (⑤)
+- EventBridge 규칙 2개 → SNS(메일·Slack):
+  1. Security Hub 결과 `Severity.Label` CRITICAL·HIGH, `Workflow.Status` NEW
+  2. CloudTrail SG 변경 이벤트(`CreateSecurityGroup`, `AuthorizeSecurityGroupIngress`, `ModifySecurityGroupRules`) — Config 평가 전에 즉시 앎 (SG 관리 방안 1번)
+- GuardDuty(위협 탐지: 비정상 로그인·암호화폐 채굴·악성 IP 통신)는 Security Hub 에 결과가 모이므로 함께 켜기 검토 (30일 무료 체험)
+
+### 검증
+1. 현황은 readonly CLI 로 확인 (2026-12-30): `configservice describe-configuration-recorder-status` 결과 없음, `securityhub describe-hub` 미구독, `organizations describe-organization` 미가입, `cloudtrail describe-trails`
+2. 규칙·제어 이름은 AWS 관리형 규칙·FSBP 제어 목록 기준. 켠 뒤 Config 규칙 "준수/미준수" 수와 Security Hub 보안 점수로 확인 예정
+
 ## 범위 밖 요구사항
 1. readonly 계정이므로 리소스 변경 작업은 범위 밖

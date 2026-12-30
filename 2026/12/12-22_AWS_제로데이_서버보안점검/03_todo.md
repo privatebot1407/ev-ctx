@@ -64,7 +64,7 @@
 - [x] `OCPP-server` AMI 삭제 (사용자) [세션#1, 2026-12-23]
 - [ ] 키 페어 3개 삭제 예정 [결정 2026-12-23]: `starkoff-seoul`(전 서버 authorized_keys 에서 제거 완료), `test-ec2-keypair`, `starkoff-eks-seoul`. 삭제 전 미사용 확인 (CloudShell 명령은 대화 기록, 로컬 readonly CLI 응답 없음): 인스턴스(종료 포함), 시작 템플릿 전체 버전, ASG 시작 구성, EKS 노드그룹 remoteAccess(aws-diff 스냅샷상 모두 null), Elastic Beanstalk·Batch 등. `eks/sk-beta-gen2/env.mk` 의 `KEYPAIR_NAME=starkoff-eks-seoul` 변수 사용처 확인
 - [ ] `starkoff-seoul` 키 페어 삭제 전 ev-roamvpn(Windows) 관리자 비밀번호 교체·보관 (아직 키 페어로 비밀번호를 복호화해야 하는 경우만) (키 페어는 Windows 초기 비밀번호 복호화에만 사용, Parameter Store 암호화와 무관 — SecureString 은 KMS)
-- [ ] aws-diff(수동 스냅샷) 대체로 AWS Config 켜기: 리소스 설정 변경 이력(SG·라우팅 테이블·피어링·인스턴스), 관리형 규칙(restricted-ssh 등)으로 22번 0.0.0.0/0 감시. 비용 확인 후 기록 대상 리소스 유형 한정 검토. VPC Flow Logs(계정 전체 없음) 필요 여부도 함께 결정
+- [x] aws-diff(수동 스냅샷) 대체로 AWS Config 켜기: 리소스 설정 변경 이력(SG·라우팅 테이블·피어링·인스턴스), 관리형 규칙(restricted-ssh 등)으로 22번 0.0.0.0/0 감시. 비용 확인 후 기록 대상 리소스 유형 한정 검토. VPC Flow Logs(계정 전체 없음) 필요 여부도 함께 결정 → 켬 (2026-12-30, 02_spec "AWS Config·Security Hub 권장 설정"). VPC Flow Logs 는 별도 결정 [세션#1, 2026-12-30]
 - [ ] 관리자 Windows PC 에서 EICE·SSM 접속 설정 (AWS CLI v2, Session Manager 플러그인, MFA 로그인 방식) 및 관리자 2명 이상 각자 MFA 접속 확인 (가이드 완료 기준)
 - [ ] 22번 SG 재구성 (가이드 6-1, 계획 2026-12-23, aws-diff 12-18 스냅샷 기준 — 작업 전 현재 규칙 저장 [6-1]):
   - 사전: EICE `PreserveClientIp` 가 false 인지 확인 (true 면 출발지가 사용자 IP 라 SG 참조 규칙이 안 맞음)
@@ -86,3 +86,11 @@
 - [ ] SG 3단계 (용도 팀 확인 후): `device-api` 6666·tcp/17, `ds-webdav`(ds-db01 80/443), `ev-alpha-loki` 30000-39999 등, 테스트 포트(`ocpp-test`·`ds-test-websocket` 9999, `ev-temp-nginx-s3`, `ev-me-dev`), ALB 우회 직접 노출(`elb01`·`ev-web-tomcat`·`ds-grafana-fe`·`ds-dashboard-fe`), `ev-lgcentrex-callbackport` Centrex IP 축소, 공개 RDS `dbms` EV-VPN-2·`dbms-google-datastudio`·`google-datastream` 사용 여부, `ev-msk-allowed` 축소
 - [ ] SG 4단계: 정지 서버 종료 후 `ds-bridge-ssh`·`ev-ftp`·`influx-fe`·MSK VPC `ev-vpn` 삭제, 미연결 EIP 반납
 - [ ] SG 생성·변경 관리: ① EventBridge + SNS 알림(SG 변경 이벤트) ② AWS Config 규칙(aws-diff 대체 항목과 함께) ③ 22·3389 공개 규칙 자동 제거 ④ SG 변경 권한 MFA 관리자로 한정 ⑤ 운영 규칙(태그·0.0.0.0/0 은 LB SG 만) — 순서·범위 결정
+- [x] AWS Config·Security Hub 권장 설정 정리 (02_spec "AWS Config·Security Hub 권장 설정") [세션#1, 2026-12-30]
+- [x] AWS Config 켬 (사용자, 서울, All resources + 연속, 규칙 restricted-ssh) [세션#1, 2026-12-30]
+- [ ] Config 재정의·보존 확인: ENI·Volume 일 1회, ResourceCompliance 제외, 보존 730일, S3 수명 주기
+- [ ] 안 쓰는 리전 감시 방법 결정 (GuardDuty 전 리전 또는 사용 안 하는 리전 비활성화)
+- [x] Security Hub 켬 (Essentials, 서울, Network scanning·Inspector, Threat detection 미선택) [세션#1, 2026-12-30]
+- [ ] Security Hub 켠 뒤: CSPM FSBP 활성 확인·CIS 1.2 끄기, 첫 결과 검토(SG·RDS·MFA 등 과제와 대조), 30일 무료 체험 끝나기 전 비용 확인
+- [ ] GuardDuty(사용자가 2026-12-22 켬, 월 약 $200 추정) 무료 체험 종료(2027-01-22 경) 전 유지·과금 방식(GuardDuty 직접 vs Security Hub threat analytics) 비교·결정
+- [ ] GuardDuty 포트 탐색 탐지 8건 → SG 3단계에서 해당 포트 정리 후 보관 처리: 우선 ev-ocpp-main-02 9999(ocpp-test·ds-test-websocket), ds-db01 3000(ds-grafana-fe)
