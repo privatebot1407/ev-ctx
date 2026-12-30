@@ -94,3 +94,5 @@
 - [ ] Security Hub 켠 뒤: CSPM FSBP 활성 확인·CIS 1.2 끄기, 첫 결과 검토(SG·RDS·MFA 등 과제와 대조), 30일 무료 체험 끝나기 전 비용 확인
 - [ ] GuardDuty(사용자가 2026-12-22 켬, 월 약 $200 추정) 무료 체험 종료(2027-01-22 경) 전 유지·과금 방식(GuardDuty 직접 vs Security Hub threat analytics) 비교·결정
 - [ ] GuardDuty 포트 탐색 탐지 8건 → SG 3단계에서 해당 포트 정리 후 보관 처리: 우선 ev-ocpp-main-02 9999(ocpp-test·ds-test-websocket), ds-db01 3000(ds-grafana-fe)
+- [ ] 텔레그램 봇 토큰 노출 (비용검토 12-31_AWS_비용검토 중 발견, 2026-12-30 제보): 관리자 알림 봇 토큰이 CloudWatch Application Signals 지표 이름(RemoteOperation)에 남아 있음 → BotFather 에서 토큰 재발급·새 토큰 적용, 요청 URL 이 지표·로그에 남지 않게 수정
+- [ ] 메일 비밀번호 평문 (비용검토 중 발견, 2026-12-30 제보): kube-infra sk-prod `scheduler-de.yaml` 의 `email_password` → 비밀번호 교체, external-secrets(KES)로 이전, git 이력에 남은 값은 교체로 무효화
