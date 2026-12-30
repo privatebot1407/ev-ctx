@@ -79,3 +79,5 @@
 - 사용자: Security Hub 다음 단계(Customize Essentials plan, vulnerability management, threat detection, Review) 권장 설정을 문서에서 찾아달라
 - 사용자: GuardDuty 는 사용자가 켬. 신규 Security Hub Threat detection vs GuardDuty 차이·비용 비교?
 - 사용자: 권고안대로 Security Hub 와 Config 모두 켜짐. spec 정리 후 커밋 푸시
+- 사용자: .claude/rules/01-writing-shell-script.md 기준으로 sg_cleanup.sh 가독성 개선 재작성 (실행 전 사고 방지 검토 목적)
+- 사용자: 스크립트는 자체 리뷰 후 최종본만 (.claude/rules/01-writing-shell-script.md 자체검수 절차 추가), ctx·kube-infra 커밋 푸시
